@@ -41,6 +41,7 @@ type kbShareService struct {
 	kgRepo    interfaces.KnowledgeRepository
 	chunkRepo interfaces.ChunkRepository
 	audit     interfaces.AuditLogService
+	deptRepo  interfaces.DepartmentRepository
 }
 
 // NewKBShareService creates a new knowledge base share service
@@ -51,6 +52,7 @@ func NewKBShareService(
 	kgRepo interfaces.KnowledgeRepository,
 	chunkRepo interfaces.ChunkRepository,
 	audit interfaces.AuditLogService,
+	deptRepo interfaces.DepartmentRepository,
 ) interfaces.KBShareService {
 	return &kbShareService{
 		shareRepo: shareRepo,
@@ -59,6 +61,7 @@ func NewKBShareService(
 		kgRepo:    kgRepo,
 		chunkRepo: chunkRepo,
 		audit:     audit,
+		deptRepo:  deptRepo,
 	}
 }
 
@@ -95,15 +98,17 @@ func (s *kbShareService) ShareKnowledgeBase(ctx context.Context, kbID string, or
 		return nil, err
 	}
 
-	// Caller's tenant must be an org member with editor+ role to share.
-	tm, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	// Caller must be an org member with editor+ role to share. Members of a
+	// department can share their own KB into their department shared space;
+	// that grant comes from the department tree instead of the membership table.
+	orgRole, err := effectiveOrgRole(ctx, s.orgRepo, s.deptRepo, orgID, tenantID)
 	if err != nil {
 		if errors.Is(err, repository.ErrOrgMemberNotFound) {
 			return nil, ErrTenantNotInOrg
 		}
 		return nil, err
 	}
-	if !tm.Role.HasPermission(types.OrgRoleEditor) {
+	if !orgRole.HasPermission(types.OrgRoleEditor) {
 		return nil, ErrOrgRoleCannotShare
 	}
 
@@ -288,6 +293,34 @@ func (s *kbShareService) ListSharedKnowledgeBases(ctx context.Context, tenantID 
 		return nil, err
 	}
 
+	// Department shared spaces are virtual memberships. Fetch their shares as
+	// well and de-duplicate by share ID when the tenant is also a real member.
+	deptRoles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
+	if len(deptRoles) > 0 {
+		orgIDs := make([]string, 0, len(deptRoles))
+		for orgID := range deptRoles {
+			orgIDs = append(orgIDs, orgID)
+		}
+		extraShares, extraErr := s.shareRepo.ListByOrganizations(ctx, orgIDs)
+		if extraErr != nil {
+			return nil, extraErr
+		}
+		seen := make(map[string]struct{}, len(shares))
+		for _, share := range shares {
+			seen[share.ID] = struct{}{}
+		}
+		for _, share := range extraShares {
+			if _, exists := seen[share.ID]; exists {
+				continue
+			}
+			seen[share.ID] = struct{}{}
+			shares = append(shares, share)
+		}
+	}
+
 	kbInfoMap := make(map[string]*types.SharedKnowledgeBaseInfo)
 
 	for _, share := range shares {
@@ -300,13 +333,19 @@ func (s *kbShareService) ListSharedKnowledgeBases(ctx context.Context, tenantID 
 
 		kbID := share.KnowledgeBase.ID
 
-		tm, err := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, tenantID)
-		if err != nil {
+		role := types.OrgMemberRole("")
+		if tm, memberErr := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, tenantID); memberErr == nil {
+			role = tm.Role
+		}
+		if deptRole, ok := deptRoles[share.OrganizationID]; ok && (role == "" || deptRole.HasPermission(role)) {
+			role = deptRole
+		}
+		if role == "" {
 			continue
 		}
 
 		// 3-D cap: share × tenant_org_role × tenant_role_cap.
-		effective := types.MinOrgRole(share.Permission, tm.Role)
+		effective := types.MinOrgRole(share.Permission, role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 
 		kb := share.KnowledgeBase
@@ -363,7 +402,7 @@ func (s *kbShareService) ListSharedKnowledgeBases(ctx context.Context, tenantID 
 // the given organization (including those shared from the caller's tenant) for
 // list-page display when the user picks a space.
 func (s *kbShareService) ListSharedKnowledgeBasesInOrganization(ctx context.Context, orgID string, tenantID uint64, callerTenantRole types.TenantRole) ([]*types.OrganizationSharedKnowledgeBaseItem, error) {
-	tm, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	role, err := effectiveOrgRole(ctx, s.orgRepo, s.deptRepo, orgID, tenantID)
 	if err != nil {
 		if errors.Is(err, repository.ErrOrgMemberNotFound) {
 			return nil, ErrTenantNotInOrg
@@ -382,7 +421,7 @@ func (s *kbShareService) ListSharedKnowledgeBasesInOrganization(ctx context.Cont
 			continue
 		}
 
-		effective := types.MinOrgRole(share.Permission, tm.Role)
+		effective := types.MinOrgRole(share.Permission, role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 
 		kb := share.KnowledgeBase
@@ -428,13 +467,17 @@ func (s *kbShareService) ListSharedKnowledgeBaseIDsByOrganizations(ctx context.C
 	if err != nil {
 		return nil, err
 	}
+	deptRoles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
 	shares, err := s.shareRepo.ListByOrganizations(ctx, orgIDs)
 	if err != nil {
 		return nil, err
 	}
 	byOrg := make(map[string][]string)
 	for _, share := range shares {
-		if share == nil || members[share.OrganizationID] == nil {
+		if share == nil || (members[share.OrganizationID] == nil && deptRoles[share.OrganizationID] == "") {
 			continue
 		}
 		kbID := share.KnowledgeBaseID
@@ -496,14 +539,14 @@ func (s *kbShareService) CheckTenantKBPermission(ctx context.Context, kbID strin
 		if _, err := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, share.SourceTenantID); err != nil {
 			continue
 		}
-		tm, err := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, callerTenantID)
-		if err != nil {
+		role, roleErr := effectiveOrgRole(ctx, s.orgRepo, s.deptRepo, share.OrganizationID, callerTenantID)
+		if roleErr != nil {
 			continue
 		}
 
 		isShared = true
 
-		effective := types.MinOrgRole(share.Permission, tm.Role)
+		effective := types.MinOrgRole(share.Permission, role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 
 		if highest == "" || effective.HasPermission(highest) {

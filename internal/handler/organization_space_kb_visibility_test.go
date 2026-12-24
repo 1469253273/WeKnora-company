@@ -193,7 +193,7 @@ func newSpaceVisibilityEnv(t *testing.T) *spaceVisibilityEnv {
 	chunkRepo := spaceVisibilityChunkRepo{}
 
 	kbShareSvc := service.NewKBShareService(
-		repository.NewKBShareRepository(db), orgRepo, kbRepo, kgRepo, chunkRepo, nil,
+		repository.NewKBShareRepository(db), orgRepo, kbRepo, kgRepo, chunkRepo, nil, nil,
 	)
 	agentShareSvc := service.NewAgentShareService(
 		repository.NewAgentShareRepository(db),

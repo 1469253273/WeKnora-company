@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -48,6 +49,7 @@ type organizationService struct {
 	userRepo       interfaces.UserRepository
 	shareRepo      interfaces.KBShareRepository
 	agentShareRepo interfaces.AgentShareRepository
+	deptRepo       interfaces.DepartmentRepository
 }
 
 // NewOrganizationService creates a new organization service
@@ -56,12 +58,14 @@ func NewOrganizationService(
 	userRepo interfaces.UserRepository,
 	shareRepo interfaces.KBShareRepository,
 	agentShareRepo interfaces.AgentShareRepository,
+	deptRepo interfaces.DepartmentRepository,
 ) interfaces.OrganizationService {
 	return &organizationService{
 		orgRepo:        orgRepo,
 		userRepo:       userRepo,
 		shareRepo:      shareRepo,
 		agentShareRepo: agentShareRepo,
+		deptRepo:       deptRepo,
 	}
 }
 
@@ -174,7 +178,47 @@ func (s *organizationService) GetOrganizationByInviteCode(ctx context.Context, i
 
 // ListTenantOrganizations lists all organizations the tenant participates in.
 func (s *organizationService) ListTenantOrganizations(ctx context.Context, tenantID uint64) ([]*types.Organization, error) {
-	return s.orgRepo.ListByTenantID(ctx, tenantID)
+	orgs, err := s.orgRepo.ListByTenantID(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Department members are virtual organization members: they are not in
+	// organization_tenant_members, but they should still see their department
+	// and every ancestor department in the shared-space list.
+	roles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
+	if len(roles) == 0 {
+		return orgs, nil
+	}
+
+	seen := make(map[string]struct{}, len(orgs))
+	for _, org := range orgs {
+		seen[org.ID] = struct{}{}
+	}
+	extra := make([]*types.Organization, 0, len(roles))
+	for orgID := range roles {
+		if _, ok := seen[orgID]; ok {
+			continue
+		}
+		org, getErr := s.orgRepo.GetByID(ctx, orgID)
+		if getErr != nil {
+			if errors.Is(getErr, repository.ErrOrganizationNotFound) {
+				continue
+			}
+			return nil, getErr
+		}
+		extra = append(extra, org)
+	}
+	sort.Slice(extra, func(i, j int) bool {
+		if extra[i].CreatedAt.Equal(extra[j].CreatedAt) {
+			return extra[i].Name < extra[j].Name
+		}
+		return extra[i].CreatedAt.Before(extra[j].CreatedAt)
+	})
+	return append(orgs, extra...), nil
 }
 
 // UpdateOrganization updates an organization. Operator's tenant must be
@@ -263,7 +307,7 @@ func (s *organizationService) SearchSearchableOrganizations(ctx context.Context,
 		if agentShares, err := s.agentShareRepo.ListByOrganization(ctx, org.ID); err == nil {
 			agentShareCounts[org.ID] = len(agentShares)
 		}
-		_, err := s.orgRepo.GetTenantMember(ctx, org.ID, tenantID)
+		_, err := s.GetTenantMember(ctx, org.ID, tenantID)
 		memberOrgIDs[org.ID] = (err == nil)
 	}
 	items := make([]types.SearchableOrganizationItem, 0, len(orgs))
@@ -301,7 +345,7 @@ func (s *organizationService) JoinByOrganizationID(ctx context.Context, orgID st
 	if !org.Searchable {
 		return nil, ErrOrgPermissionDenied
 	}
-	_, err = s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	_, err = s.GetTenantMember(ctx, orgID, tenantID)
 	if err == nil {
 		return org, nil // tenant already member; idempotent
 	}
@@ -472,13 +516,37 @@ func (s *organizationService) ListTenantMembers(ctx context.Context, orgID strin
 // GetTenantMember returns the (org, tenant) membership row.
 func (s *organizationService) GetTenantMember(ctx context.Context, orgID string, tenantID uint64) (*types.OrganizationTenantMember, error) {
 	member, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
-	if err != nil {
-		if errors.Is(err, repository.ErrOrgMemberNotFound) {
-			return nil, ErrTenantNotInOrg
-		}
+	if err == nil {
+		return member, nil
+	}
+	if !errors.Is(err, repository.ErrOrgMemberNotFound) {
 		return nil, err
 	}
-	return member, nil
+
+	// The caller's department chain is an additional per-user membership.
+	// Apply it only when the queried tenant is the caller's current tenant;
+	// callers checking some other tenant's membership must stay strict.
+	if ctxTenant, ok := types.TenantIDFromContext(ctx); !ok || ctxTenant != tenantID {
+		return nil, ErrTenantNotInOrg
+	}
+	role, ok, deptErr := departmentOrgRoleForOrg(ctx, s.deptRepo, orgID)
+	if deptErr != nil {
+		return nil, deptErr
+	}
+	if !ok {
+		return nil, ErrTenantNotInOrg
+	}
+	now := time.Now()
+	userID, _ := types.UserIDFromContext(ctx)
+	return &types.OrganizationTenantMember{
+		OrganizationID:       orgID,
+		TenantID:             tenantID,
+		Role:                 role,
+		RepresentativeUserID: userID,
+		JoinedAt:             &now,
+		CreatedAt:            now,
+		UpdatedAt:            now,
+	}, nil
 }
 
 // GenerateInviteCode generates a new invite code for an organization.
@@ -580,11 +648,8 @@ func (s *organizationService) IsTenantOrgAdmin(ctx context.Context, orgID string
 
 // GetTenantRoleInOrg gets a tenant's role in an organization.
 func (s *organizationService) GetTenantRoleInOrg(ctx context.Context, orgID string, tenantID uint64) (types.OrgMemberRole, error) {
-	member, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	member, err := s.GetTenantMember(ctx, orgID, tenantID)
 	if err != nil {
-		if errors.Is(err, repository.ErrOrgMemberNotFound) {
-			return "", ErrTenantNotInOrg
-		}
 		return "", err
 	}
 	return member.Role, nil
