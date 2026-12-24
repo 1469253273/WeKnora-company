@@ -210,3 +210,47 @@ func TestDepartmentCanLinkExistingSharedSpace(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "旧共享空间", kept.Name)
 }
+
+func TestDepartmentMemberCanSeeSharedAgentFromDepartmentSpace(t *testing.T) {
+	db, deptSvc, orgSvc, _ := newDepartmentTestServices(t)
+	require.NoError(t, db.AutoMigrate(&types.CustomAgent{}, &types.AgentShare{}, &types.TenantDisabledSharedAgent{}))
+	adminCtx := newDepartmentTestContext("admin", 1, types.TenantRoleAdmin)
+	require.NoError(t, db.Create(&types.User{ID: "admin", Username: "admin", Email: "admin@example.com", PasswordHash: "x", TenantID: 1}).Error)
+	require.NoError(t, db.Create(&types.User{ID: "u1", Username: "zhangsan", Email: "zhangsan@example.com", PasswordHash: "x", TenantID: 100}).Error)
+
+	zero := 0
+	existing, err := orgSvc.CreateOrganization(adminCtx, "admin", 1, &types.CreateOrganizationRequest{Name: "研发共享空间", InviteCodeValidityDays: &zero})
+	require.NoError(t, err)
+	department, err := deptSvc.CreateDepartment(adminCtx, "admin", 1, &types.CreateDepartmentRequest{Name: "研发部", OrganizationID: existing.ID})
+	require.NoError(t, err)
+	result, err := deptSvc.ImportRoster(adminCtx, "邮箱,部门\nzhangsan@example.com,研发部\n")
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Assigned)
+
+	require.NoError(t, db.Create(&types.CustomAgent{ID: "agent-1", Name: "研发助手", TenantID: 1, CreatedBy: "admin"}).Error)
+	require.NoError(t, db.Create(&types.AgentShare{
+		ID: "agent-share-1", AgentID: "agent-1", OrganizationID: existing.ID,
+		SharedByUserID: "admin", SourceTenantID: 1, Permission: types.OrgRoleViewer,
+	}).Error)
+
+	agentShares := NewAgentShareService(
+		repository.NewAgentShareRepository(db),
+		repository.NewTenantDisabledSharedAgentRepository(db),
+		repository.NewOrganizationRepository(db),
+		repository.NewCustomAgentRepository(db),
+		repository.NewUserRepository(db),
+		nil,
+		repository.NewKnowledgeBaseRepository(db),
+		repository.NewDepartmentRepository(db),
+	)
+	userCtx := newDepartmentTestContext("u1", 100, types.TenantRoleViewer)
+	list, err := agentShares.ListSharedAgents(userCtx, 100, types.TenantRoleViewer)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, "agent-1", list[0].Agent.ID)
+	require.Equal(t, department.OrganizationID, list[0].OrganizationID)
+
+	agent, err := agentShares.GetSharedAgentForTenant(userCtx, 100, types.TenantRoleViewer, "agent-1")
+	require.NoError(t, err)
+	require.Equal(t, "agent-1", agent.ID)
+}

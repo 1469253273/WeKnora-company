@@ -119,6 +119,7 @@ type agentShareService struct {
 	userRepo              interfaces.UserRepository
 	webSearchProviderRepo interfaces.WebSearchProviderRepository
 	kbRepo                interfaces.KnowledgeBaseRepository
+	deptRepo              interfaces.DepartmentRepository
 }
 
 // NewAgentShareService creates a new agent share service
@@ -130,6 +131,7 @@ func NewAgentShareService(
 	userRepo interfaces.UserRepository,
 	webSearchProviderRepo interfaces.WebSearchProviderRepository,
 	kbRepo interfaces.KnowledgeBaseRepository,
+	deptRepo interfaces.DepartmentRepository,
 ) interfaces.AgentShareService {
 	return &agentShareService{
 		shareRepo:             shareRepo,
@@ -139,6 +141,7 @@ func NewAgentShareService(
 		userRepo:              userRepo,
 		webSearchProviderRepo: webSearchProviderRepo,
 		kbRepo:                kbRepo,
+		deptRepo:              deptRepo,
 	}
 }
 
@@ -233,15 +236,16 @@ func (s *agentShareService) ShareAgent(ctx context.Context, agentID string, orgI
 		return nil, err
 	}
 
-	// Caller's tenant must be an org member with editor+ role to share.
-	tm, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	// Caller must be an org member with editor+ role to share. A department
+	// member gets editor access to their own department's shared space.
+	orgRole, err := effectiveOrgRole(ctx, s.orgRepo, s.deptRepo, orgID, tenantID)
 	if err != nil {
 		if errors.Is(err, repository.ErrOrgMemberNotFound) {
 			return nil, ErrTenantNotInOrg
 		}
 		return nil, err
 	}
-	if !tm.Role.HasPermission(types.OrgRoleEditor) {
+	if !orgRole.HasPermission(types.OrgRoleEditor) {
 		return nil, ErrOrgRoleCannotShareAgent
 	}
 
@@ -331,6 +335,35 @@ func (s *agentShareService) ListSharedAgents(ctx context.Context, tenantID uint6
 		return nil, err
 	}
 
+	// Department shared spaces are virtual memberships. Fetch their agent
+	// shares too and de-duplicate by share ID when the tenant is also a real
+	// member.
+	deptRoles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
+	if len(deptRoles) > 0 {
+		orgIDs := make([]string, 0, len(deptRoles))
+		for orgID := range deptRoles {
+			orgIDs = append(orgIDs, orgID)
+		}
+		extraShares, extraErr := s.shareRepo.ListByOrganizations(ctx, orgIDs)
+		if extraErr != nil {
+			return nil, extraErr
+		}
+		seen := make(map[string]struct{}, len(shares))
+		for _, share := range shares {
+			seen[share.ID] = struct{}{}
+		}
+		for _, share := range extraShares {
+			if _, exists := seen[share.ID]; exists {
+				continue
+			}
+			seen[share.ID] = struct{}{}
+			shares = append(shares, share)
+		}
+	}
+
 	agentInfoMap := make(map[string]*types.SharedAgentInfo)
 	webSearchReadyCache := make(map[string]bool)
 	for _, share := range shares {
@@ -340,11 +373,17 @@ func (s *agentShareService) ListSharedAgents(ctx context.Context, tenantID uint6
 		if share.Agent == nil || isBuiltinAgent(share.Agent) {
 			continue
 		}
-		tm, err := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, tenantID)
-		if err != nil {
+		role := types.OrgMemberRole("")
+		if tm, memberErr := s.orgRepo.GetTenantMember(ctx, share.OrganizationID, tenantID); memberErr == nil {
+			role = tm.Role
+		}
+		if deptRole, ok := deptRoles[share.OrganizationID]; ok && (role == "" || deptRole.HasPermission(role)) {
+			role = deptRole
+		}
+		if role == "" {
 			continue
 		}
-		effective := types.MinOrgRole(share.Permission, tm.Role)
+		effective := types.MinOrgRole(share.Permission, role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 		info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
 		info.Agent = receiverAgentView(info.Agent)
@@ -384,7 +423,7 @@ func (s *agentShareService) ListSharedAgents(ctx context.Context, tenantID uint6
 // organization (including those shared by the caller's tenant), for list-page
 // display when a space is selected.
 func (s *agentShareService) ListSharedAgentsInOrganization(ctx context.Context, orgID string, tenantID uint64, callerTenantRole types.TenantRole) ([]*types.OrganizationSharedAgentItem, error) {
-	tm, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)
+	orgRole, err := effectiveOrgRole(ctx, s.orgRepo, s.deptRepo, orgID, tenantID)
 	if err != nil {
 		if errors.Is(err, repository.ErrOrgMemberNotFound) {
 			return nil, ErrTenantNotInOrg
@@ -404,7 +443,7 @@ func (s *agentShareService) ListSharedAgentsInOrganization(ctx context.Context, 
 			continue
 		}
 
-		effective := types.MinOrgRole(share.Permission, tm.Role)
+		effective := types.MinOrgRole(share.Permission, orgRole)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 
 		info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
@@ -446,13 +485,17 @@ func (s *agentShareService) ListSharedAgentsInOrganizations(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
+	deptRoles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
 	shares, err := s.shareRepo.ListByOrganizations(ctx, orgIDs)
 	if err != nil {
 		return nil, err
 	}
 	byOrg := make(map[string][]*types.AgentShare)
 	for _, share := range shares {
-		if share != nil && members[share.OrganizationID] != nil {
+		if share != nil && (members[share.OrganizationID] != nil || deptRoles[share.OrganizationID] != "") {
 			byOrg[share.OrganizationID] = append(byOrg[share.OrganizationID], share)
 		}
 	}
@@ -464,13 +507,22 @@ func (s *agentShareService) ListSharedAgentsInOrganizations(ctx context.Context,
 	}
 	webSearchReadyCache := make(map[string]bool)
 	for orgID, list := range byOrg {
-		tm := members[orgID]
+		role := types.OrgMemberRole("")
+		if tm := members[orgID]; tm != nil {
+			role = tm.Role
+		}
+		if deptRole := deptRoles[orgID]; deptRole != "" && (role == "" || deptRole.HasPermission(role)) {
+			role = deptRole
+		}
+		if role == "" {
+			continue
+		}
 		result := make([]*types.OrganizationSharedAgentItem, 0, len(list))
 		for _, share := range list {
 			if share.Agent == nil || (share.SourceTenantID != tenantID && isBuiltinAgent(share.Agent)) {
 				continue
 			}
-			effective := types.MinOrgRole(share.Permission, tm.Role)
+			effective := types.MinOrgRole(share.Permission, role)
 			effective = applyTenantRoleCap(effective, callerTenantRole)
 			info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
 			if share.SourceTenantID != tenantID {
@@ -520,32 +572,33 @@ func (s *agentShareService) GetSharedAgentForTenant(
 	if agentID == "" || types.IsBuiltinAgentID(agentID) {
 		return nil, ErrAgentShareNotFound
 	}
+	var share *types.AgentShare
+	var err error
 	if len(sourceTenantID) > 0 && sourceTenantID[0] != 0 {
 		if sourceTenantID[0] == tenantID {
 			return nil, ErrAgentShareNotFound
 		}
-		share, err := s.shareRepo.GetShareByAgentIDAndSourceForTenant(ctx, tenantID, agentID, sourceTenantID[0])
-		if err != nil {
-			if errors.Is(err, repository.ErrAgentShareNotFound) {
-				return nil, ErrAgentSharePermission
-			}
-			return nil, err
-		}
-		agent, err := s.agentRepo.GetAgentByID(ctx, agentID, share.SourceTenantID)
-		if err != nil || agent == nil || isBuiltinAgent(agent) {
-			return nil, ErrAgentNotFoundForShare
-		}
-		types.ApplyBuiltinAgentLocalization(ctx, agent)
-		_ = callerTenantRole
-		return agent, nil
+		share, err = s.shareRepo.GetShareByAgentIDAndSourceForTenant(ctx, tenantID, agentID, sourceTenantID[0])
+	} else {
+		share, err = s.shareRepo.GetShareByAgentIDForTenant(ctx, tenantID, agentID, tenantID)
 	}
-	share, err := s.shareRepo.GetShareByAgentIDForTenant(ctx, tenantID, agentID, tenantID)
+
+	if err != nil && errors.Is(err, repository.ErrAgentShareNotFound) {
+		// Department members are virtual organization members. Fall back to
+		// agent shares living in their department's shared-space chain.
+		var source uint64
+		if len(sourceTenantID) > 0 {
+			source = sourceTenantID[0]
+		}
+		share, err = s.departmentSharedAgentShare(ctx, tenantID, agentID, source, tenantID)
+	}
 	if err != nil {
 		if errors.Is(err, repository.ErrAgentShareNotFound) {
 			return nil, ErrAgentSharePermission
 		}
 		return nil, err
 	}
+
 	agent, err := s.agentRepo.GetAgentByID(ctx, agentID, share.SourceTenantID)
 	if err != nil {
 		if errors.Is(err, repository.ErrCustomAgentNotFound) {
@@ -559,6 +612,52 @@ func (s *agentShareService) GetSharedAgentForTenant(
 	types.ApplyBuiltinAgentLocalization(ctx, agent)
 	_ = callerTenantRole
 	return agent, nil
+}
+
+// departmentSharedAgentShare finds an agent share in the shared spaces granted
+// by the caller's department chain. It has the same visibility rules as the
+// repository queries for normal tenant members.
+func (s *agentShareService) departmentSharedAgentShare(
+	ctx context.Context,
+	tenantID uint64,
+	agentID string,
+	sourceTenantID uint64,
+	excludeTenantID uint64,
+) (*types.AgentShare, error) {
+	deptRoles, err := departmentOrgRolesForContext(ctx, s.deptRepo)
+	if err != nil {
+		return nil, err
+	}
+	if len(deptRoles) == 0 {
+		return nil, repository.ErrAgentShareNotFound
+	}
+	orgIDs := make([]string, 0, len(deptRoles))
+	for orgID := range deptRoles {
+		orgIDs = append(orgIDs, orgID)
+	}
+	shares, err := s.shareRepo.ListByOrganizations(ctx, orgIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, share := range shares {
+		if share == nil || share.AgentID != agentID {
+			continue
+		}
+		if share.SourceTenantID == excludeTenantID {
+			continue
+		}
+		if sourceTenantID != 0 && share.SourceTenantID != sourceTenantID {
+			continue
+		}
+		if _, ok := deptRoles[share.OrganizationID]; !ok {
+			continue
+		}
+		if _, isMember := types.UserIDFromContext(ctx); !isMember {
+			continue
+		}
+		return share, nil
+	}
+	return nil, repository.ErrAgentShareNotFound
 }
 
 // TenantCanAccessKBViaSomeSharedAgent returns true if the caller's tenant has
@@ -607,5 +706,12 @@ func (s *agentShareService) GetShareByAgentAndOrg(ctx context.Context, agentID s
 // GetShareByAgentIDForTenant returns one share for the given agentID that the
 // tenant can reach, excluding source_tenant_id == excludeTenantID.
 func (s *agentShareService) GetShareByAgentIDForTenant(ctx context.Context, tenantID uint64, agentID string, excludeTenantID uint64) (*types.AgentShare, error) {
-	return s.shareRepo.GetShareByAgentIDForTenant(ctx, tenantID, agentID, excludeTenantID)
+	share, err := s.shareRepo.GetShareByAgentIDForTenant(ctx, tenantID, agentID, excludeTenantID)
+	if err == nil {
+		return share, nil
+	}
+	if !errors.Is(err, repository.ErrAgentShareNotFound) {
+		return nil, err
+	}
+	return s.departmentSharedAgentShare(ctx, tenantID, agentID, 0, excludeTenantID)
 }
