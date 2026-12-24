@@ -48,6 +48,9 @@
       <template #members="{ row }">
         <span>{{ row.member_count ?? 0 }}</span>
       </template>
+      <template #space="{ row }">
+        <span class="department-space">{{ organizationName(row.organization_id) }}</span>
+      </template>
       <template #actions="{ row }">
         <div class="department-actions">
           <t-button variant="text" size="small" @click="openCreate(row.id)">
@@ -81,6 +84,13 @@
           <t-select v-model="form.parentId" :options="parentOptions"
             :placeholder="t('system.departmentManagement.form.parentPlaceholder')"
             :disabled="formSaving" filterable clearable />
+        </label>
+        <label class="department-field">
+          <span class="department-field__label">{{ t('system.departmentManagement.form.space') }}</span>
+          <t-select v-model="form.organizationId" :options="organizationOptions"
+            :placeholder="t('system.departmentManagement.form.spacePlaceholder')"
+            :disabled="formSaving" filterable clearable />
+          <span class="department-field__hint">{{ t('system.departmentManagement.form.spaceHint') }}</span>
         </label>
         <div class="department-dialog__footer">
           <t-button variant="outline" :disabled="formSaving" @click="formVisible = false">
@@ -156,8 +166,10 @@ import {
   deleteDepartment,
   importDepartmentRoster,
   listDepartments,
+  listDepartmentOrganizations,
   updateDepartment,
   type Department,
+  type DepartmentOrganizationOption,
   type DepartmentRosterImportResult,
 } from '@/api/system/departments'
 
@@ -166,13 +178,14 @@ const emit = defineEmits<{ announced: [string] }>()
 const { t } = useI18n()
 
 const departments = ref<Department[]>([])
+const organizations = ref<DepartmentOrganizationOption[]>([])
 const loading = ref(false)
 const loadError = ref('')
 const keyword = ref('')
 
 const formVisible = ref(false)
 const formSaving = ref(false)
-const form = reactive({ id: '', name: '', parentId: '' })
+const form = reactive({ id: '', name: '', parentId: '', organizationId: '' })
 const formTitle = computed(() => form.id
   ? t('system.departmentManagement.form.editTitle')
   : t('system.departmentManagement.form.addTitle'))
@@ -188,6 +201,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const columns = computed(() => [
   { colKey: 'name', title: t('system.departmentManagement.columns.name'), minWidth: 280 },
   { colKey: 'members', title: t('system.departmentManagement.columns.members'), width: 100 },
+  { colKey: 'space', title: t('system.departmentManagement.columns.space'), minWidth: 220 },
   { colKey: 'actions', title: t('system.departmentManagement.columns.actions'), width: 280 },
 ])
 
@@ -258,6 +272,33 @@ const parentOptions = computed(() => {
   return options
 })
 
+const organizationOptions = computed(() => {
+  const bound = new Map<string, string>()
+  for (const department of departments.value) {
+    if (department.organization_id && department.id !== form.id) {
+      bound.set(department.organization_id, department.name)
+    }
+  }
+  const options: { value: string; label: string; disabled?: boolean }[] = []
+  if (!form.id) {
+    options.push({ value: '', label: t('system.departmentManagement.form.createNewSpace') })
+  }
+  for (const organization of organizations.value) {
+    options.push({
+      value: organization.id,
+      label: organization.name,
+      disabled: bound.has(organization.id),
+    })
+  }
+  return options
+})
+
+function organizationName(organizationId: string): string {
+  if (!organizationId) return '—'
+  const organization = organizations.value.find((item) => item.id === organizationId)
+  return organization?.name || organizationId
+}
+
 function errorMessage(error: unknown, fallbackKey: string): string {
   const message = (error as { message?: string } | null)?.message
   return message || t(fallbackKey)
@@ -275,6 +316,7 @@ async function load() {
   loadError.value = ''
   try {
     departments.value = await listDepartments()
+    organizations.value = await listDepartmentOrganizations()
   } catch (error) {
     loadError.value = errorMessage(error, 'system.departmentManagement.loadFailed')
   } finally {
@@ -286,6 +328,7 @@ function openCreate(parentId: string) {
   form.id = ''
   form.name = ''
   form.parentId = parentId
+  form.organizationId = ''
   formVisible.value = true
 }
 
@@ -293,6 +336,7 @@ function openEdit(department: Department) {
   form.id = department.id
   form.name = department.name
   form.parentId = department.parent_id || ''
+  form.organizationId = department.organization_id || ''
   formVisible.value = true
 }
 
@@ -306,10 +350,18 @@ async function submitForm() {
   formSaving.value = true
   try {
     if (form.id) {
-      await updateDepartment(form.id, { name, parent_id: form.parentId || '' })
+      await updateDepartment(form.id, {
+        name,
+        parent_id: form.parentId || '',
+        ...(form.organizationId ? { organization_id: form.organizationId } : {}),
+      })
       announce(t('system.departmentManagement.updateSuccess'))
     } else {
-      await createDepartment({ name, parent_id: form.parentId || '' })
+      await createDepartment({
+        name,
+        parent_id: form.parentId || '',
+        ...(form.organizationId ? { organization_id: form.organizationId } : {}),
+      })
       announce(t('system.departmentManagement.createSuccess'))
     }
     formVisible.value = false
@@ -469,6 +521,10 @@ watch(() => props.active, (active) => { if (active) void load() })
   font-size: 12px;
 }
 
+.department-space {
+  word-break: break-word;
+}
+
 .department-actions {
   display: flex;
   flex-wrap: wrap;
@@ -504,6 +560,12 @@ watch(() => props.active, (active) => { if (active) void load() })
 .department-field__label {
   font-size: 13px;
   font-weight: 500;
+}
+
+.department-field__hint {
+  color: var(--td-text-color-secondary, #6b7280);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .department-dialog__footer,

@@ -84,6 +84,20 @@ func (r *organizationRepository) ListByTenantID(ctx context.Context, tenantID ui
 	return orgs, nil
 }
 
+// ListAll returns every non-deleted organization for the system-admin
+// department binding picker. It deliberately does not filter by tenant: a
+// deployment administrator may need to attach a space owned by another
+// workspace to a department.
+func (r *organizationRepository) ListAll(ctx context.Context) ([]*types.Organization, error) {
+	var orgs []*types.Organization
+	if err := r.db.WithContext(ctx).
+		Order("created_at DESC").
+		Find(&orgs).Error; err != nil {
+		return nil, err
+	}
+	return orgs, nil
+}
+
 // ListSearchable lists organizations that are searchable (open for discovery), optionally filtered by name/description/ID
 func (r *organizationRepository) ListSearchable(ctx context.Context, query string, limit int) ([]*types.Organization, error) {
 	if limit <= 0 {

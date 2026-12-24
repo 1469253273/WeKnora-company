@@ -1,7 +1,7 @@
 export default {
   departmentManagement: {
     "title": "部门管理",
-    "description": "维护公司的一级、二级、三级部门。每个部门会自动创建对应的共享空间；名单导入后，员工可查看本部门和所有上级部门共享的知识库。其他同事可在共享空间中搜索部门并申请加入。",
+    "description": "维护公司的一级、二级、三级部门。每个部门会自动创建对应共享空间，也可直接关联已有共享空间；原有知识库、智能体和成员都会保留。名单导入后，员工可查看本部门和所有上级部门的知识库。",
     "searchPlaceholder": "搜索部门名称或路径",
     "refresh": "刷新",
     "add": "新增部门",
@@ -20,11 +20,12 @@ export default {
     "updateSuccess": "部门信息已更新",
     "deleteSuccess": "部门已删除，原共享空间已保留",
     "deleteConfirm": "确定删除部门「{name}」吗？对应共享空间会保留。",
-    "formHint": "创建部门时会自动生成同名共享空间，并开启「可被搜索」与「加入需审批」。",
+    "formHint": "留空共享空间时会自动新建同名共享空间，并开启「可被搜索」与「加入需审批」。也可以改选已有共享空间，原有内容原样保留。",
     "columns": {
       "name": "部门",
       "members": "成员数",
-      "actions": "操作"
+      "actions": "操作",
+      "space": "共享空间"
     },
     "form": {
       "addTitle": "新增部门",
@@ -34,7 +35,11 @@ export default {
       "nameRequired": "请输入部门名称",
       "parent": "上级部门",
       "parentPlaceholder": "选择上级部门（留空为一级部门）",
-      "root": "无（一级部门）"
+      "root": "无（一级部门）",
+      "space": "共享空间",
+      "spacePlaceholder": "选择要关联的共享空间",
+      "createNewSpace": "自动新建部门共享空间",
+      "spaceHint": "可直接关联已有的共享空间；原有知识库、智能体和成员都会保留。更换关联不会搬走原空间里的内容。"
     },
     "roster": {
       "action": "导入名单",

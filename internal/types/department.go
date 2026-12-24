@@ -42,17 +42,19 @@ func (DepartmentMember) TableName() string { return "department_members" }
 
 // CreateDepartmentRequest creates a new node in the department tree.
 type CreateDepartmentRequest struct {
-	Name      string `json:"name" binding:"required,max=255"`
-	ParentID  string `json:"parent_id"`
-	SortOrder int    `json:"sort_order"`
+	Name           string `json:"name" binding:"required,max=255"`
+	ParentID       string `json:"parent_id"`
+	SortOrder      int    `json:"sort_order"`
+	OrganizationID string `json:"organization_id"`
 }
 
 // UpdateDepartmentRequest edits a department node. Nil fields keep their
 // current value; an empty ParentID moves the department to the root.
 type UpdateDepartmentRequest struct {
-	Name      *string `json:"name"`
-	ParentID  *string `json:"parent_id"`
-	SortOrder *int    `json:"sort_order"`
+	Name           *string `json:"name"`
+	ParentID       *string `json:"parent_id"`
+	SortOrder      *int    `json:"sort_order"`
+	OrganizationID *string `json:"organization_id"`
 }
 
 // ImportDepartmentRosterRequest is the request body for the CSV roster import.

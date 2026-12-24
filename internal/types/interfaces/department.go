@@ -9,6 +9,7 @@ import (
 // DepartmentService manages the company department tree and its roster.
 type DepartmentService interface {
 	ListDepartments(ctx context.Context) ([]*types.Department, error)
+	ListDepartmentsOrganizations(ctx context.Context) ([]*types.Organization, error)
 	CreateDepartment(ctx context.Context, userID string, tenantID uint64, req *types.CreateDepartmentRequest) (*types.Department, error)
 	UpdateDepartment(ctx context.Context, id string, req *types.UpdateDepartmentRequest) (*types.Department, error)
 	DeleteDepartment(ctx context.Context, id string) error

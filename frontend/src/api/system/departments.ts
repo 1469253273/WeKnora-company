@@ -32,12 +32,22 @@ export interface CreateDepartmentPayload {
   name: string
   parent_id?: string
   sort_order?: number
+  organization_id?: string
 }
 
 export interface UpdateDepartmentPayload {
   name?: string
   parent_id?: string
   sort_order?: number
+  organization_id?: string
+}
+
+export interface DepartmentOrganizationOption {
+  id: string
+  name: string
+  description?: string
+  searchable?: boolean
+  require_approval?: boolean
 }
 
 interface DepartmentListEnvelope {
@@ -56,6 +66,14 @@ interface DepartmentEnvelope {
 export async function listDepartments(): Promise<Department[]> {
   const response = (await get('/api/v1/system/admin/departments')) as DepartmentListEnvelope
   return response.data?.departments ?? []
+}
+
+export async function listDepartmentOrganizations(): Promise<DepartmentOrganizationOption[]> {
+  const response = (await get('/api/v1/system/admin/departments/organizations')) as {
+    success: boolean
+    data: { organizations: DepartmentOrganizationOption[] }
+  }
+  return response.data?.organizations ?? []
 }
 
 export async function createDepartment(payload: CreateDepartmentPayload): Promise<Department> {

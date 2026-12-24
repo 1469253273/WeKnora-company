@@ -174,3 +174,39 @@ func TestDepartmentRosterSupportsLevelColumnsAndReassignsUsers(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, child.ID, member.DepartmentID)
 }
+
+func TestDepartmentCanLinkExistingSharedSpace(t *testing.T) {
+	db, deptSvc, orgSvc, _ := newDepartmentTestServices(t)
+	adminCtx := newDepartmentTestContext("admin", 1, types.TenantRoleAdmin)
+	require.NoError(t, db.Create(&types.User{ID: "admin", Username: "admin", Email: "admin@example.com", PasswordHash: "x", TenantID: 1}).Error)
+
+	zero := 0
+	existing, err := orgSvc.CreateOrganization(adminCtx, "admin", 1, &types.CreateOrganizationRequest{Name: "旧共享空间", InviteCodeValidityDays: &zero})
+	require.NoError(t, err)
+
+	linked, err := deptSvc.CreateDepartment(adminCtx, "admin", 1, &types.CreateDepartmentRequest{
+		Name: "研发中心", OrganizationID: existing.ID,
+	})
+	require.NoError(t, err)
+	require.Equal(t, existing.ID, linked.OrganizationID)
+	kept, err := orgSvc.GetOrganization(adminCtx, existing.ID)
+	require.NoError(t, err)
+	require.Equal(t, "旧共享空间", kept.Name, "linking must not rename an existing space")
+
+	orgs, err := deptSvc.ListDepartmentsOrganizations(adminCtx)
+	require.NoError(t, err)
+	require.Len(t, orgs, 1)
+
+	_, err = deptSvc.CreateDepartment(adminCtx, "admin", 1, &types.CreateDepartmentRequest{
+		Name: "分公司", OrganizationID: existing.ID,
+	})
+	require.ErrorIs(t, err, ErrDepartmentOrganizationBound)
+
+	// Renaming the department must leave a manually linked space's name alone.
+	newName := "研发中心（新）"
+	_, err = deptSvc.UpdateDepartment(adminCtx, linked.ID, &types.UpdateDepartmentRequest{Name: &newName})
+	require.NoError(t, err)
+	kept, err = orgSvc.GetOrganization(adminCtx, existing.ID)
+	require.NoError(t, err)
+	require.Equal(t, "旧共享空间", kept.Name)
+}

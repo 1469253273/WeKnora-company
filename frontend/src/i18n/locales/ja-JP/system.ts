@@ -1,7 +1,7 @@
 export default {
   departmentManagement: {
     "title": "Department management",
-    "description": "Build the company department tree (first, second and third level). Each department automatically gets a shared space; imported employees can see knowledge bases shared into their own department and all ancestor departments. Colleagues can search a department space and apply to join.",
+    "description": "Build the company department tree (first, second and third level). Each department automatically gets a shared space, or can link to an existing one. Existing knowledge bases, agents and members stay intact. Imported employees can see knowledge bases shared into their own and all ancestor departments.",
     "searchPlaceholder": "Search by department name or path",
     "refresh": "Refresh",
     "add": "Add department",
@@ -20,11 +20,12 @@ export default {
     "updateSuccess": "Department updated",
     "deleteSuccess": "Department deleted; its shared space was kept",
     "deleteConfirm": "Delete department \"{name}\"? Its shared space will be kept.",
-    "formHint": "A shared space with the same name is created automatically. It is searchable and joining requires approval.",
+    "formHint": "Leave the shared space empty to create a new one with the department path and enable search plus join approval. Or choose an existing shared space and keep its knowledge bases and agents intact.",
     "columns": {
       "name": "Department",
       "members": "Members",
-      "actions": "Actions"
+      "actions": "Actions",
+      "space": "Shared space"
     },
     "form": {
       "addTitle": "Add department",
@@ -34,7 +35,11 @@ export default {
       "nameRequired": "Please enter a department name",
       "parent": "Parent department",
       "parentPlaceholder": "Choose a parent department",
-      "root": "None (top-level department)"
+      "root": "None (top-level department)",
+      "space": "Shared space",
+      "spacePlaceholder": "Choose a shared space",
+      "createNewSpace": "Create a new department shared space",
+      "spaceHint": "Link an existing shared space directly; its knowledge bases, agents and members stay intact. Changing the link does not move content out of the old space."
     },
     "roster": {
       "action": "Import roster",

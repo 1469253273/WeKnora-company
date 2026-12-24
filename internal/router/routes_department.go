@@ -21,6 +21,7 @@ func RegisterDepartmentAdminRoutes(
 	departmentRoutes := r.Group("/system/admin/departments", g.SystemAdmin())
 	{
 		departmentRoutes.GET("", departmentHandler.ListDepartments)
+		departmentRoutes.GET("/organizations", departmentHandler.ListDepartmentOrganizations)
 		departmentRoutes.POST("", departmentHandler.CreateDepartment)
 		departmentRoutes.PUT("/:id", departmentHandler.UpdateDepartment)
 		departmentRoutes.DELETE("/:id", departmentHandler.DeleteDepartment)

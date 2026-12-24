@@ -15,14 +15,16 @@ import (
 )
 
 var (
-	ErrDepartmentNameRequired   = errors.New("department name is required")
-	ErrDepartmentNotFound       = errors.New("department not found")
-	ErrDepartmentParentNotFound = errors.New("parent department not found")
-	ErrDepartmentParentCycle    = errors.New("department cannot be moved under itself or its descendant")
-	ErrDepartmentNameDuplicate  = errors.New("a department with this name already exists under the same parent")
-	ErrDepartmentHasChildren    = errors.New("department has child departments")
-	ErrDepartmentHasMembers     = errors.New("department still has members")
-	ErrInvalidDepartmentRoster  = errors.New("invalid department roster")
+	ErrDepartmentNameRequired         = errors.New("department name is required")
+	ErrDepartmentNotFound             = errors.New("department not found")
+	ErrDepartmentParentNotFound       = errors.New("parent department not found")
+	ErrDepartmentParentCycle          = errors.New("department cannot be moved under itself or its descendant")
+	ErrDepartmentNameDuplicate        = errors.New("a department with this name already exists under the same parent")
+	ErrDepartmentHasChildren          = errors.New("department has child departments")
+	ErrDepartmentHasMembers           = errors.New("department still has members")
+	ErrDepartmentOrganizationNotFound = errors.New("linked organization not found")
+	ErrDepartmentOrganizationBound    = errors.New("organization is already linked to another department")
+	ErrInvalidDepartmentRoster        = errors.New("invalid department roster")
 )
 
 type departmentService struct {
@@ -66,6 +68,12 @@ func (s *departmentService) ListDepartments(ctx context.Context) ([]*types.Depar
 	return departments, nil
 }
 
+// ListDepartmentsOrganizations returns every shared space as a lightweight
+// option list for linking an existing space to a department.
+func (s *departmentService) ListDepartmentsOrganizations(ctx context.Context) ([]*types.Organization, error) {
+	return s.orgRepo.ListAll(ctx)
+}
+
 func (s *departmentService) CreateDepartment(
 	ctx context.Context,
 	userID string,
@@ -97,24 +105,41 @@ func (s *departmentService) CreateDepartment(
 		level = levels[parentID] + 1
 	}
 
-	zero := 0
-	org, err := s.orgService.CreateOrganization(ctx, userID, tenantID, &types.CreateOrganizationRequest{
-		Name:                   path,
-		Description:            "部门共享空间：" + path,
-		InviteCodeValidityDays: &zero,
-		MemberLimit:            &zero,
-	})
-	if err != nil {
-		return nil, err
-	}
-	// Department shared spaces are discoverable so colleagues can apply to
-	// join; admins still approve each request.
-	org.Searchable = true
-	org.RequireApproval = true
-	org.UpdatedAt = time.Now()
-	if err := s.orgRepo.Update(ctx, org); err != nil {
-		_ = s.orgRepo.Delete(ctx, org.ID)
-		return nil, err
+	organizationID := strings.TrimSpace(req.OrganizationID)
+	createdOrganization := false
+	var org *types.Organization
+	if organizationID != "" {
+		org, err = s.orgRepo.GetByID(ctx, organizationID)
+		if err != nil {
+			if errors.Is(err, repository.ErrOrganizationNotFound) {
+				return nil, ErrDepartmentOrganizationNotFound
+			}
+			return nil, err
+		}
+		if departmentOrgInUse(departments, organizationID, "") {
+			return nil, ErrDepartmentOrganizationBound
+		}
+	} else {
+		zero := 0
+		org, err = s.orgService.CreateOrganization(ctx, userID, tenantID, &types.CreateOrganizationRequest{
+			Name:                   path,
+			Description:            "部门共享空间：" + path,
+			InviteCodeValidityDays: &zero,
+			MemberLimit:            &zero,
+		})
+		if err != nil {
+			return nil, err
+		}
+		// Department shared spaces are discoverable so colleagues can apply to
+		// join; admins still approve each request.
+		org.Searchable = true
+		org.RequireApproval = true
+		org.UpdatedAt = time.Now()
+		if err := s.orgRepo.Update(ctx, org); err != nil {
+			_ = s.orgRepo.Delete(ctx, org.ID)
+			return nil, err
+		}
+		createdOrganization = true
 	}
 
 	now := time.Now()
@@ -130,7 +155,9 @@ func (s *departmentService) CreateDepartment(
 		Level:          level,
 	}
 	if err := s.repo.Create(ctx, department); err != nil {
-		_ = s.orgRepo.Delete(ctx, org.ID)
+		if createdOrganization {
+			_ = s.orgRepo.Delete(ctx, org.ID)
+		}
 		return nil, err
 	}
 	return department, nil
@@ -175,6 +202,24 @@ func (s *departmentService) UpdateDepartment(
 	}
 	if departmentNameExists(departments, newParentID, newName, id) {
 		return nil, ErrDepartmentNameDuplicate
+	}
+	if req.OrganizationID != nil {
+		newOrgID := strings.TrimSpace(*req.OrganizationID)
+		if newOrgID == "" {
+			return nil, ErrDepartmentOrganizationNotFound
+		}
+		if newOrgID != target.OrganizationID {
+			if _, err := s.orgRepo.GetByID(ctx, newOrgID); err != nil {
+				if errors.Is(err, repository.ErrOrganizationNotFound) {
+					return nil, ErrDepartmentOrganizationNotFound
+				}
+				return nil, err
+			}
+			if departmentOrgInUse(departments, newOrgID, id) {
+				return nil, ErrDepartmentOrganizationBound
+			}
+			target.OrganizationID = newOrgID
+		}
 	}
 
 	target.Name = newName
@@ -260,10 +305,14 @@ func (s *departmentService) syncOrganizationNames(ctx context.Context) error {
 		if path == "" || org.Name == path {
 			continue
 		}
-		org.Name = path
-		if strings.HasPrefix(org.Description, "部门共享空间：") {
-			org.Description = "部门共享空间：" + path
+		// Only spaces created by the department manager use the department path
+		// as their name. A linked pre-existing space keeps its own name and
+		// description so linking it never renames the user's space.
+		if !strings.HasPrefix(org.Description, "部门共享空间：") {
+			continue
 		}
+		org.Name = path
+		org.Description = "部门共享空间：" + path
 		org.UpdatedAt = time.Now()
 		if err := s.orgRepo.Update(ctx, org); err != nil {
 			return err
@@ -313,6 +362,15 @@ func departmentPaths(departments []*types.Department) (map[string]string, map[st
 func departmentExists(departments []*types.Department, id string) bool {
 	for _, department := range departments {
 		if department.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func departmentOrgInUse(departments []*types.Department, orgID, exceptDepartmentID string) bool {
+	for _, department := range departments {
+		if department.ID != exceptDepartmentID && department.OrganizationID == orgID {
 			return true
 		}
 	}

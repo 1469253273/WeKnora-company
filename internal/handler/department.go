@@ -37,6 +37,28 @@ func (h *DepartmentHandler) ListDepartments(c *gin.Context) {
 	})
 }
 
+// ListDepartmentOrganizations returns the shared spaces that a department can
+// link to. This is a lightweight option list rather than the full organization
+// payload because the admin UI only needs identity and discovery flags.
+func (h *DepartmentHandler) ListDepartmentOrganizations(c *gin.Context) {
+	organizations, err := h.service.ListDepartmentsOrganizations(c.Request.Context())
+	if err != nil {
+		h.writeError(c, err)
+		return
+	}
+	options := make([]gin.H, 0, len(organizations))
+	for _, org := range organizations {
+		options = append(options, gin.H{
+			"id":               org.ID,
+			"name":             org.Name,
+			"description":      org.Description,
+			"searchable":       org.Searchable,
+			"require_approval": org.RequireApproval,
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"organizations": options}})
+}
+
 func (h *DepartmentHandler) CreateDepartment(c *gin.Context) {
 	var req types.CreateDepartmentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -103,6 +125,8 @@ func (h *DepartmentHandler) writeError(c *gin.Context, err error) {
 		errors.Is(err, service.ErrDepartmentNameDuplicate) ||
 		errors.Is(err, service.ErrDepartmentHasChildren) ||
 		errors.Is(err, service.ErrDepartmentHasMembers) ||
+		errors.Is(err, service.ErrDepartmentOrganizationNotFound) ||
+		errors.Is(err, service.ErrDepartmentOrganizationBound) ||
 		errors.Is(err, service.ErrInvalidDepartmentRoster) {
 		c.Error(apperrors.NewBadRequestError(err.Error()))
 		return
