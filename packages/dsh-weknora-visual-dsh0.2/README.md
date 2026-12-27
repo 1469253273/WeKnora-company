@@ -2,8 +2,8 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-16a34a?style=flat-square)](https://github.com/pc439527/dsh-weknora-visual)
 [![WeKnora API](https://img.shields.io/badge/WeKnora-API%20v1-3b82f6?style=flat-square)](https://github.com/Tencent/WeKnora)
-[![Version](https://img.shields.io/badge/version-0.6.0--dsh0.2-22c55e?style=flat-square)](#)
-[![Tests](https://img.shields.io/badge/tests-34%20passed-22c55e?style=flat-square)](#开发与测试)
+[![Version](https://img.shields.io/badge/version-0.6.1--dsh0.2-22c55e?style=flat-square)](#)
+[![Tests](https://img.shields.io/badge/tests-36%20passed-22c55e?style=flat-square)](#开发与测试)
 
 > **DSH 0.2.x 兼容版**：基于社区版 `0.6.0`（commit `c8db0a7`），保留其 DSH 0.2.x 接口。
 > 已实测通过 DSH `0.2.2-rc.5` 和 `0.2.3-alpha.4`；DSH 0.3.0 及以上请使用上游 0.7.0。
@@ -30,11 +30,11 @@
 
 ## 在 DSH 0.2.x 中安装
 
-1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.6.0-dsh0.2.tgz`，可用 `npm pack` 生成）。
+1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.6.1-dsh0.2.tgz`，可用 `npm pack` 生成）。
 2. 安装到正在使用的 profile：
 
    ```sh
-   dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.0-dsh0.2.tgz
+   dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.1-dsh0.2.tgz
    ```
 
 3. 启动 `dsh web`，在 **设置 → WeKnora 知识库** 填写服务地址和 API Key；保存后点「测试连接并拉取知识库」。
@@ -44,6 +44,19 @@
 ```sh
 dsh plugin --profile web add ./dsh-weknora-visual-0.2
 ```
+
+---
+
+## 部门共享空间同步
+
+本兼容版已经接入 WeKnora 的部门/共享空间可见性：
+
+- 插件在读取 `/api/v1/knowledge-bases` 的同时读取 `/api/v1/shared-knowledge-bases`，按知识库 ID 去重后合并到工作台、设置页和 Agent 工具里。是否为部门成员、是否可见上级部门共享空间、是否能看下级/兄弟部门，完全由 WeKnora 服务端现有的部门权限判断，插件不绕过权限。
+- 部门共享知识库会显示「共享」标记，并带出所属共享空间 / 部门名；`weknora_list_kbs` 还会返回 `shared`、`organizationId`、`organizationName` 和 `permission`。
+- 插件也会尝试读取 `/api/v1/shared-agents`，合并当前部门链可用的共享智能体；接口要求 API Key 具备 `manage_spaces` 或 full-access 权限，否则自动回退为只看自己的智能体。
+- 部门的新增、改名、层级调整、CSV 名单导入和共享空间绑定仍在 WeKnora 主站的 **系统管理员 → 部门管理** 里维护；插件会同步它的权限结果，不另外重复一套管理界面。
+
+注意：WeKnora 的租户 API Key 在服务端会映射到租户最早的 owner 用户。请把该用户也放进部门名单，部门共享空间才会通过这个 Key 出现在 DSH 插件中；平台型 API Key 的合成身份没有部门关系，不能带出部门共享空间。
 
 ---
 

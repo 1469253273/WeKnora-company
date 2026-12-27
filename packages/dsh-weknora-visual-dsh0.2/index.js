@@ -116,6 +116,10 @@ const TOOL_KBS_OUTPUT = {
           name: { type: 'string' },
           description: { type: 'string' },
           type: { type: 'string' },
+          shared: { type: 'boolean' },
+          organizationId: { type: 'string' },
+          organizationName: { type: 'string' },
+          permission: { type: 'string' },
         },
         required: ['id', 'name'],
       },
@@ -457,6 +461,10 @@ function summarizeKb(row, configuredSet) {
     name: typeof row.name === 'string' && row.name.trim() ? row.name.trim() : row.id,
     description: typeof row.description === 'string' ? row.description.trim() : '',
     type: typeof row.type === 'string' ? row.type : '',
+    shared: row.shared === true,
+    organizationId: typeof row.organization_id === 'string' ? row.organization_id : '',
+    organizationName: typeof row.organization_name === 'string' ? row.organization_name : '',
+    permission: typeof row.permission === 'string' ? row.permission : '',
     knowledgeCount: typeof row.knowledge_count === 'number' ? row.knowledge_count
       : (typeof row.document_count === 'number' ? row.document_count : undefined),
     chunkCount: typeof row.chunk_count === 'number' ? row.chunk_count : undefined,
@@ -629,7 +637,7 @@ export function apply(ctx, config) {
       effective.streamIdleTimeoutMs,
     ]);
     if (cachedClient && cachedClientKey === cacheKey) return cachedClient;
-    cachedClient = createWeknoraClient({ ...effective, apiKey });
+    cachedClient = createWeknoraClient({ ...effective, apiKey, includeShared: true });
     cachedClientKey = cacheKey;
     return cachedClient;
   };
@@ -694,7 +702,7 @@ export function apply(ctx, config) {
       return { ok: false, error: ERRORS.MISSING_CREDENTIAL };
     }
     try {
-      const tempClient = createWeknoraClient({ ...merged, apiKey: keyInfo.value, knowledgeBaseIds: [] });
+      const tempClient = createWeknoraClient({ ...merged, apiKey: keyInfo.value, knowledgeBaseIds: [], includeShared: true });
       const status = await tempClient.checkConnection(signal);
       const configuredSet = new Set(effective.knowledgeBaseIds ?? []);
       return {
@@ -1304,7 +1312,7 @@ export function apply(ctx, config) {
   const kbToolDefinitions = [
     {
       name: 'weknora_list_kbs',
-      description: '列出当前配置的私有 WeKnora 知识库列表（包含名称、ID 与描述）。仅在当前会话已开启 WeKnora 知识库开关时生效；若提示未开启则按普通对话回答。List private WeKnora knowledge bases when WeKnora KB mode is enabled for this conversation.',
+      description: '列出当前配置的 WeKnora 知识库列表（包含名称、ID、描述，以及经部门/组织共享空间可见的知识库）。仅在当前会话已开启 WeKnora 知识库开关时生效；若提示未开启则按普通对话回答。List WeKnora knowledge bases, including ones visible through department/organization shared spaces, when WeKnora KB mode is enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {},
@@ -1314,7 +1322,7 @@ export function apply(ctx, config) {
         schema: TOOL_KBS_OUTPUT,
         render(_args, value) {
           if (!value.knowledgeBases.length) return [{ type: 'text', text: 'No accessible WeKnora knowledge bases.' }];
-          const lines = value.knowledgeBases.map(kb => `- ${kb.name} (id: ${kb.id}${kb.type ? `, type: ${kb.type}` : ''})${kb.description ? `: ${kb.description}` : ''}`);
+          const lines = value.knowledgeBases.map(kb => `- ${kb.name} (id: ${kb.id}${kb.type ? `, type: ${kb.type}` : ''}${kb.shared ? `, shared${kb.organizationName ? `: ${kb.organizationName}` : ''}` : ''})${kb.description ? `: ${kb.description}` : ''}`);
           return [{ type: 'text', text: lines.join('\n') }];
         },
       },
@@ -1332,6 +1340,10 @@ export function apply(ctx, config) {
               name: typeof row.name === 'string' && row.name ? row.name : row.id,
               description: typeof row.description === 'string' ? row.description : '',
               type: typeof row.type === 'string' ? row.type : '',
+              shared: row.shared === true,
+              organizationId: typeof row.organization_id === 'string' ? row.organization_id : '',
+              organizationName: typeof row.organization_name === 'string' ? row.organization_name : '',
+              permission: typeof row.permission === 'string' ? row.permission : '',
             })),
           };
         } catch (error) {

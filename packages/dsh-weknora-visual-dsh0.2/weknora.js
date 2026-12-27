@@ -380,6 +380,7 @@ export function createWeknoraClient({
   baseUrl, apiKey, tenantId, knowledgeBaseIds = [], storageOrigins = [],
   requestTimeoutMs = 15_000, chatTimeoutMs = 120_000, streamIdleTimeoutMs,
   kbCacheTtlMs = DEFAULT_KB_CACHE_TTL_MS,
+  includeShared = false,
 } = {}, fetchImpl = globalThis.fetch) {
   const api = normalizeBaseUrl(baseUrl);
   if (typeof apiKey !== 'string' || !/^[!-~]+$/.test(apiKey.trim())) throw invalidConfig('API key');
@@ -461,14 +462,55 @@ export function createWeknoraClient({
     if (!force && kbCache && kbCacheTtlMs > 0 && Date.now() < kbCache.expiresAt) {
       return kbCache.data;
     }
-    const data = await json('/knowledge-bases', {}, signal);
+    const [data, sharedRows] = await Promise.all([
+      json('/knowledge-bases', {}, signal),
+      includeShared ? listSharedKnowledgeBases(signal) : Promise.resolve([]),
+    ]);
     if (!Array.isArray(data) || !data.every((row) => typeof row?.id === 'string' && PATH_ID.test(row.id))) {
       throw invalidResponse();
     }
-    if (kbCacheTtlMs > 0) {
-      kbCache = { data, expiresAt: Date.now() + kbCacheTtlMs };
+    const merged = [...data];
+    if (sharedRows.length > 0) {
+      const seen = new Set(data.map((row) => row.id));
+      for (const row of sharedRows) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        merged.push(row);
+      }
     }
-    return data;
+    if (kbCacheTtlMs > 0) {
+      kbCache = { data: merged, expiresAt: Date.now() + kbCacheTtlMs };
+    }
+    return merged;
+  }
+
+  // WeKnora exposes organization/department-shared KBs on a separate endpoint.
+  // Merge them into the normal list so the workbench, selectors and agent tools
+  // all follow the same department visibility rules the main WeKnora UI uses.
+  async function listSharedKnowledgeBases(signal) {
+    let data;
+    try {
+      data = await json('/shared-knowledge-bases', {}, signal);
+    } catch (error) {
+      if (error instanceof WeknoraError && FALLBACK_STATUSES.has(error.status)) return [];
+      throw error;
+    }
+    if (!Array.isArray(data)) throw invalidResponse();
+    const rows = [];
+    for (const item of data) {
+      const kb = item && typeof item === 'object' ? item.knowledge_base : null;
+      if (!kb || typeof kb !== 'object' || typeof kb.id !== 'string' || !PATH_ID.test(kb.id)) continue;
+      rows.push({
+        ...kb,
+        shared: true,
+        share_id: typeof item.share_id === 'string' ? item.share_id : '',
+        organization_id: typeof item.organization_id === 'string' ? item.organization_id : '',
+        organization_name: typeof item.org_name === 'string' ? item.org_name : '',
+        permission: typeof item.permission === 'string' ? item.permission : '',
+        ...(item.source_tenant_id !== undefined ? { source_tenant_id: item.source_tenant_id } : {}),
+      });
+    }
+    return rows;
   }
 
   async function resolveSelectedKbs(signal, requestedTargets) {
@@ -549,7 +591,7 @@ export function createWeknoraClient({
     const data = await json('/agents', {}, signal);
     const rows = extractListRows(data, ['agents', 'items', 'list', 'data']);
     if (!rows) throw invalidResponse();
-    return rows
+    const agents = rows
       .filter((row) => row && typeof row === 'object' && typeof row.id === 'string' && row.id.trim())
       .map((row) => ({
         id: row.id.trim(),
@@ -557,6 +599,45 @@ export function createWeknoraClient({
         description: typeof row.description === 'string' ? row.description.trim() : '',
         isBuiltin: Boolean(row.is_builtin ?? row.isBuiltin),
       }));
+    if (!includeShared) return agents;
+    const shared = await listSharedAgents(signal);
+    const seen = new Set(agents.map((row) => row.id));
+    for (const row of shared) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      agents.push(row);
+    }
+    return agents;
+  }
+
+  async function listSharedAgents(signal) {
+    let data;
+    try {
+      data = await json('/shared-agents', {}, signal);
+    } catch (error) {
+      if (error instanceof WeknoraError && FALLBACK_STATUSES.has(error.status)) return [];
+      throw error;
+    }
+    if (!Array.isArray(data)) throw invalidResponse();
+    const rows = [];
+    for (const item of data) {
+      const agent = item && typeof item === 'object' ? item.agent : null;
+      if (!agent || typeof agent !== 'object' || typeof agent.id !== 'string' || !agent.id.trim()) continue;
+      if (item.disabled_by_me === true) continue;
+      rows.push({
+        id: agent.id.trim(),
+        name: typeof agent.name === 'string' && agent.name.trim() ? agent.name.trim() : agent.id.trim(),
+        description: typeof agent.description === 'string' ? agent.description.trim() : '',
+        isBuiltin: Boolean(agent.is_builtin ?? agent.isBuiltin),
+        shared: true,
+        share_id: typeof item.share_id === 'string' ? item.share_id : '',
+        organization_id: typeof item.organization_id === 'string' ? item.organization_id : '',
+        organization_name: typeof item.org_name === 'string' ? item.org_name : '',
+        permission: typeof item.permission === 'string' ? item.permission : '',
+        ...(item.source_tenant_id !== undefined ? { source_tenant_id: item.source_tenant_id } : {}),
+      });
+    }
+    return rows;
   }
 
   async function listTags(kbId, signal) {

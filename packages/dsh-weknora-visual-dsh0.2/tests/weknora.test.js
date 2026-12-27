@@ -28,7 +28,7 @@ function stream(source, fragmented = false) {
 }
 
 function stub({
-  settings = {}, knowledgeBases = rows, chat, agentChat, search, hybridSearch, image,
+  settings = {}, knowledgeBases = rows, sharedKnowledgeBases, sharedAgents, chat, agentChat, search, hybridSearch, image,
   agents, tags, documents, chunks, saveManual, importUrl, capabilities, faq,
   session = { id: 'session-one' },
 } = {}) {
@@ -37,6 +37,8 @@ function stub({
     const url = new URL(uri);
     calls.push({ url, ...init });
     if (url.pathname === '/deploy/api/v1/knowledge-bases') return envelope(knowledgeBases);
+    if (url.pathname === '/deploy/api/v1/shared-knowledge-bases' && sharedKnowledgeBases) return sharedKnowledgeBases(url, init);
+    if (url.pathname === '/deploy/api/v1/shared-agents' && sharedAgents) return sharedAgents(url, init);
     if (url.pathname === '/deploy/api/v1/sessions') return envelope(typeof session === 'function' ? session(calls) : session);
     if (url.pathname === '/deploy/api/v1/agents' && agents) return agents(url, init);
     if (url.pathname === '/deploy/api/v1/system/capabilities' && capabilities) return capabilities(url, init);
@@ -624,4 +626,81 @@ test('supports tag rename/delete, batch document tag assignment with fallback, a
   assert.equal(updatedFaq.updated, true);
   const deletedFaq = await client.deleteFaqEntry('kb-one', 'faq-1');
   assert.equal(deletedFaq.deleted, true);
+});
+
+test('merges department-shared knowledge bases into the accessible KB list', async () => {
+  const sharedRows = [
+    {
+      share_id: 'share-1', organization_id: 'org-rd', org_name: '研发中心', permission: 'viewer', source_tenant_id: 2,
+      knowledge_base: { id: 'kb-shared', name: '部门规范', type: 'document', description: '部门共享知识库' },
+    },
+    {
+      share_id: 'share-duplicate', organization_id: 'org-root', org_name: '总公司', permission: 'viewer', source_tenant_id: 2,
+      knowledge_base: { id: 'kb-one', name: 'Guide', type: 'document' },
+    },
+  ];
+  const sharedKnowledgeBases = () => envelope(sharedRows);
+  const { calls, client } = stub({ settings: { includeShared: true }, sharedKnowledgeBases });
+  const merged = await client.listKnowledgeBases();
+  assert.deepEqual(merged.map((row) => row.id), ['kb-one', 'kb-two', 'kb-shared']);
+  assert.deepEqual(merged[2], {
+    id: 'kb-shared', name: '部门规范', type: 'document', description: '部门共享知识库',
+    shared: true, share_id: 'share-1', organization_id: 'org-rd', organization_name: '研发中心',
+    permission: 'viewer', source_tenant_id: 2,
+  });
+  assert.equal(merged[0].shared, undefined, 'an existing own KB must win over a duplicate shared row');
+  assert.deepEqual(calls.map((call) => call.url.pathname), [
+    '/deploy/api/v1/knowledge-bases', '/deploy/api/v1/shared-knowledge-bases',
+  ]);
+  await client.listKnowledgeBases();
+  assert.equal(calls.length, 2, 'the merged KB list is cached');
+
+  // A department-shared KB can be selected explicitly without being rejected as unknown.
+  const targeted = stub({
+    settings: { includeShared: true, knowledgeBaseIds: ['kb-shared'] },
+    sharedKnowledgeBases,
+    search: () => envelope([]),
+  });
+  await targeted.client.search('部门规范');
+  assert.deepEqual(JSON.parse(targeted.calls[2].body).knowledge_base_ids, ['kb-shared']);
+
+  // Older WeKnora builds without the shared endpoint keep working with own KBs.
+  const older = stub({ settings: { includeShared: true } });
+  assert.deepEqual(await older.client.listKnowledgeBases(), rows);
+  assert.equal(older.calls.length, 2);
+});
+
+test('merges department-shared agents when the API key can list shared agents', async () => {
+  const sharedAgents = () => envelope([
+    {
+      share_id: 'agent-share-1', organization_id: 'org-rd', org_name: '研发中心', permission: 'viewer',
+      source_tenant_id: 2, disabled_by_me: false,
+      agent: { id: 'agent-shared', name: '部门助手', description: '部门共享智能体', is_builtin: false },
+    },
+    {
+      share_id: 'agent-share-disabled', organization_id: 'org-rd', org_name: '研发中心', permission: 'viewer',
+      source_tenant_id: 2, disabled_by_me: true,
+      agent: { id: 'agent-disabled', name: '隐藏助手' },
+    },
+  ]);
+  const { calls, client } = stub({
+    settings: { includeShared: true },
+    agents: () => envelope([{ id: 'agent-own', name: '自己的助手' }]),
+    sharedAgents,
+  });
+  const agents = await client.listAgents();
+  assert.deepEqual(agents.map((agent) => agent.id), ['agent-own', 'agent-shared']);
+  assert.equal(agents[1].shared, true);
+  assert.equal(agents[1].organization_name, '研发中心');
+  assert.equal(agents[1].disabled_by_me, undefined);
+  assert.deepEqual(calls.map((call) => call.url.pathname), [
+    '/deploy/api/v1/agents', '/deploy/api/v1/shared-agents',
+  ]);
+  const denied = stub({
+    settings: { includeShared: true },
+    agents: () => envelope([]),
+    sharedAgents: () => new Response(null, { status: 403 }),
+  });
+  assert.deepEqual(await denied.client.listAgents(), []);
+  assert.equal(denied.calls.length, 2);
 });
