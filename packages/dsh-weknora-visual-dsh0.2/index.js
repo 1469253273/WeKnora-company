@@ -33,17 +33,17 @@ export const name = 'weknora-visual';
 export const inject = ['commands', 'connection', 'credentials', 'tools'];
 
 export const Config = Schema.object({
-  baseUrl: Schema.string().default('').description('WeKnora 服务地址（可带或不带 /api/v1 后缀，例如 https://weknora.example.com）'),
-  apiKey: Schema.string().role('secret').default('').description('WeKnora API Key（直接在此填写，留空则自动读取下方凭证引用）'),
+  baseUrl: Schema.string().default('').description('StarMemory 服务地址（可带或不带 /api/v1 后缀，例如 https://weknora.example.com）'),
+  apiKey: Schema.string().role('secret').default('').description('StarMemory API Key（直接在此填写，留空则自动读取下方凭证引用）'),
   apiKeyEnv: Schema.string().pattern(/^[A-Za-z_][A-Za-z0-9_]*$/)
     .role('credential-ref').default('WEKNORA_API_KEY').description('DSH 凭证名称或环境变量名（上方 API Key 留空时生效）'),
-  tenantId: Schema.string().default('').description('可选：WeKnora 租户 ID（X-Tenant-ID）'),
+  tenantId: Schema.string().default('').description('可选：StarMemory 租户 ID（X-Tenant-ID）'),
   knowledgeBaseIds: Schema.array(Schema.string()).default([]).description('可选：限定默认检索的知识库 ID 列表；留空则使用当前 Key 可见的全部知识库'),
   storageOrigins: Schema.array(Schema.string()).default([]).description('可选：允许加载外部公开图片的 HTTPS 源地址列表'),
   defaultSearchCount: Schema.number().step(1).min(1).max(20).default(6).description('纯检索（/weknora-search）默认返回切片数'),
   defaultChatMode: Schema.union(['knowledge', 'agent']).default('knowledge').description('默认问答模式：knowledge（标准 RAG）或 agent（智能体对话）'),
-  defaultAgentId: Schema.string().default('').description('可选：默认使用的 WeKnora 智能体 ID（agent 模式生效）'),
-  webSearchEnabled: Schema.boolean().default(false).description('默认开启联网搜索（需 WeKnora 服务端支持）'),
+  defaultAgentId: Schema.string().default('').description('可选：默认使用的 StarMemory 智能体 ID（agent 模式生效）'),
+  webSearchEnabled: Schema.boolean().default(false).description('默认开启联网搜索（需 StarMemory 服务端支持）'),
   allowWrite: Schema.boolean().default(false).description('允许写入知识库（只读保护开关，默认关闭；开启后才允许 /weknora-save 与写入类工具）'),
   requestTimeoutMs: Schema.number().step(1).min(1_000).max(120_000).default(30_000).description('普通接口请求超时（毫秒）'),
   chatTimeoutMs: Schema.number().step(1).min(5_000).max(900_000).default(180_000).description('知识库问答总超时（毫秒）'),
@@ -287,32 +287,32 @@ const TOOL_SAVE_OUTPUT = {
 };
 
 const ERRORS = {
-  MISSING_BASE_URL: '尚未配置 WeKnora 服务地址（baseUrl）。请打开 DSH「设置 → WeKnora 知识库」填写后重试。',
-  MISSING_CREDENTIAL: '尚未配置 WeKnora API Key。请打开 DSH「设置 → WeKnora 知识库」填写 API Key，或在 DSH 凭证管理中配置 WEKNORA_API_KEY。',
-  INVALID_CONFIG: 'WeKnora 配置无效，请检查服务地址、租户 ID 或外部图片源配置。',
+  MISSING_BASE_URL: '尚未配置 StarMemory 服务地址（baseUrl）。请打开 DSH「设置 → StarMemory 知识库」填写后重试。',
+  MISSING_CREDENTIAL: '尚未配置 StarMemory API Key。请打开 DSH「设置 → StarMemory 知识库」填写 API Key，或在 DSH 凭证管理中配置 WEKNORA_API_KEY。',
+  INVALID_CONFIG: 'StarMemory 配置无效，请检查服务地址、租户 ID 或外部图片源配置。',
   INVALID_QUERY: '请输入要查询的问题或关键词。',
-  WRITE_DISABLED: '当前处于只读保护模式，未开启知识库写入权限。请打开 DSH「设置 → WeKnora 知识库」开启「允许写入知识库」开关后重试。',
-  MODE_DISABLED: '当前会话未开启 WeKnora 知识库开关，请直接基于自身知识回答用户问题，勿再调用 WeKnora 工具。',
+  WRITE_DISABLED: '当前处于只读保护模式，未开启知识库写入权限。请打开 DSH「设置 → StarMemory 知识库」开启「允许写入知识库」开关后重试。',
+  MODE_DISABLED: '当前会话未开启 StarMemory 知识库开关，请直接基于自身知识回答用户问题，勿再调用 StarMemory 工具。',
   UNAUTHORIZED_KNOWLEDGE_BASE: '指定的知识库不存在，或当前 API Key 无权访问。可先运行 /weknora-kbs 查看可用知识库。',
   NO_KNOWLEDGE_BASES: '当前 API Key 下没有可用的知识库。',
-  NETWORK_ERROR: '无法连接到 WeKnora 服务器，请检查服务地址与网络状态。',
-  INVALID_RESPONSE: 'WeKnora 返回了无法解析的响应格式。',
-  CHAT_ERROR: 'WeKnora 无法完成此次回答，请检查服务端模型或检索配置。',
-  INCOMPLETE_STREAM: 'WeKnora 回答流在完成前中断，请重试。',
-  TIMEOUT: 'WeKnora 请求超时，请稍后重试或改用 /weknora-search 进行快速检索。',
-  CANCELLED: 'WeKnora 查询已取消。',
+  NETWORK_ERROR: '无法连接到 StarMemory 服务器，请检查服务地址与网络状态。',
+  INVALID_RESPONSE: 'StarMemory 返回了无法解析的响应格式。',
+  CHAT_ERROR: 'StarMemory 无法完成此次回答，请检查服务端模型或检索配置。',
+  INCOMPLETE_STREAM: 'StarMemory 回答流在完成前中断，请重试。',
+  TIMEOUT: 'StarMemory 请求超时，请稍后重试或改用 /weknora-search 进行快速检索。',
+  CANCELLED: 'StarMemory 查询已取消。',
 };
 
 function messageFor(error, signal) {
   if (signal?.aborted) return ERRORS.CANCELLED;
   if (error instanceof WeknoraError) {
-    if (error.status === 401) return 'WeKnora 拒绝了当前 API Key（401），请检查设置中的密钥。';
-    if (error.status === 403) return 'WeKnora 拒绝访问（403），请检查该 Key 是否具有检索与问答权限。';
-    if (error.status === 429) return 'WeKnora 请求频率受限（429），请稍后再试。';
-    const base = ERRORS[error.code] ?? 'WeKnora 请求失败。';
+    if (error.status === 401) return 'StarMemory 拒绝了当前 API Key（401），请检查设置中的密钥。';
+    if (error.status === 403) return 'StarMemory 拒绝访问（403），请检查该 Key 是否具有检索与问答权限。';
+    if (error.status === 429) return 'StarMemory 请求频率受限（429），请稍后再试。';
+    const base = ERRORS[error.code] ?? 'StarMemory 请求失败。';
     return error.detail ? `${base}\n详情：${error.detail}` : base;
   }
-  return 'WeKnora 插件无法完成此次查询。';
+  return 'StarMemory 插件无法完成此次查询。';
 }
 
 export function parseCommandArgs(rawInput) {
@@ -828,21 +828,21 @@ export function apply(ctx, config) {
     methods: ['GET'],
     requestBody: 'buffered',
     fetch: createImageHandler({ connection: ctx.connection, credentials: ctx.credentials, getScope: computeScope, makeClient }),
-  }), 'WeKnora image route');
+  }), 'StarMemory image route');
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: SETTINGS_ROUTE,
     methods: ['GET', 'POST'],
     requestBody: 'buffered',
     fetch: createSettingsHandler({ connection: ctx.connection, getPublicSettings, updateSettings }),
-  }), 'WeKnora settings route');
+  }), 'StarMemory settings route');
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: TEST_ROUTE,
     methods: ['POST'],
     requestBody: 'buffered',
     fetch: createTestHandler({ connection: ctx.connection, testConnection }),
-  }), 'WeKnora test route');
+  }), 'StarMemory test route');
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: WORKBENCH_ROUTE,
@@ -1026,7 +1026,7 @@ export function apply(ctx, config) {
         },
       },
     }),
-  }), 'WeKnora workbench route');
+  }), 'StarMemory workbench route');
 
   const buildModePayload = async ({ conversationId = '', includeMeta = false, activate = false, signal } = {}) => {
     const convKey = normalizeConversationKey(conversationId);
@@ -1061,7 +1061,7 @@ export function apply(ctx, config) {
           cachedCapabilities = capRows.value;
         }
       } catch {
-        // tolerate unconfigured or offline WeKnora when opening popover
+        // tolerate unconfigured or offline StarMemory when opening popover
       }
     }
     const webSearchAvailable = Boolean(effective.webSearchEnabled) && cachedCapabilities?.webSearch !== false;
@@ -1114,7 +1114,7 @@ export function apply(ctx, config) {
         return buildModePayload({ conversationId, includeMeta: false });
       },
     }),
-  }), 'WeKnora mode route');
+  }), 'StarMemory mode route');
 
   const safeRegisterCommand = (definition, label) => {
     ctx.effect(() => {
@@ -1130,7 +1130,7 @@ export function apply(ctx, config) {
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual',
     name: 'weknora',
-    description: '向 WeKnora 知识库提问并展示图文回答（支持多轮追问、--new、--kb、--tag、--agent、--web）',
+    description: '向 StarMemory 知识库提问并展示图文回答（支持多轮追问、--new、--kb、--tag、--agent、--web）',
     input: { hint: '<问题>' },
     async handler(event) {
       const { rawInput, signal } = event ?? {};
@@ -1150,12 +1150,12 @@ export function apply(ctx, config) {
         return { kind: 'error', text: messageFor(error, signal) };
       }
     },
-  }, 'WeKnora ask command');
+  }, 'StarMemory ask command');
 
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual/search',
     name: 'weknora-search',
-    description: '快速检索 WeKnora 知识库原文切片与配图（支持 --kb、--tag、--top）',
+    description: '快速检索 StarMemory 知识库原文切片与配图（支持 --kb、--tag、--top）',
     input: { hint: '<关键词>' },
     async handler(event) {
       const { rawInput, signal } = event ?? {};
@@ -1168,12 +1168,12 @@ export function apply(ctx, config) {
         return { kind: 'error', text: messageFor(error, signal) };
       }
     },
-  }, 'WeKnora search command');
+  }, 'StarMemory search command');
 
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual/kbs',
     name: 'weknora-kbs',
-    description: '列出当前 WeKnora API Key 可访问的所有知识库',
+    description: '列出当前 StarMemory API Key 可访问的所有知识库',
     async handler({ signal }) {
       ctx.logger?.info?.(`[dsh-weknora-visual] /weknora-kbs invoked`);
       try {
@@ -1194,12 +1194,12 @@ export function apply(ctx, config) {
         return { kind: 'error', text: messageFor(error, signal) };
       }
     },
-  }, 'WeKnora list knowledge bases command');
+  }, 'StarMemory list knowledge bases command');
 
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual/status',
     name: 'weknora-status',
-    description: '检查 WeKnora 插件配置、鉴权状态与服务器连通性',
+    description: '检查 StarMemory 插件配置、鉴权状态与服务器连通性',
     async handler({ signal }) {
       ctx.logger?.info?.(`[dsh-weknora-visual] /weknora-status invoked`);
       const effective = await getEffectiveConfig();
@@ -1246,12 +1246,12 @@ export function apply(ctx, config) {
         };
       }
     },
-  }, 'WeKnora status command');
+  }, 'StarMemory status command');
 
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual/docs',
     name: 'weknora-docs',
-    description: '查看 WeKnora 知识库内的文档或 FAQ 清单及解析状态（支持 --kb <库> [关键词]）',
+    description: '查看 StarMemory 知识库内的文档或 FAQ 清单及解析状态（支持 --kb <库> [关键词]）',
     input: { hint: '[--kb <库>] [关键词]' },
     async handler(event) {
       const { rawInput, signal } = event ?? {};
@@ -1274,12 +1274,12 @@ export function apply(ctx, config) {
         return { kind: 'error', text: messageFor(error, signal) };
       }
     },
-  }, 'WeKnora docs command');
+  }, 'StarMemory docs command');
 
   safeRegisterCommand({
     definitionId: '@local/dsh-weknora-visual/save',
     name: 'weknora-save',
-    description: '将网页 URL 或 Markdown 笔记一键沉淀写入 WeKnora 知识库（需先在设置中开启写入权限）',
+    description: '将网页 URL 或 Markdown 笔记一键沉淀写入 StarMemory 知识库（需先在设置中开启写入权限）',
     input: { hint: '--kb <库> [--title <标题>] <URL 或笔记内容>' },
     async handler(event) {
       const { rawInput, signal } = event ?? {};
@@ -1307,12 +1307,12 @@ export function apply(ctx, config) {
         return { kind: 'error', text: messageFor(error, signal) };
       }
     },
-  }, 'WeKnora save command');
+  }, 'StarMemory save command');
 
   const kbToolDefinitions = [
     {
       name: 'weknora_list_kbs',
-      description: '列出当前配置的 WeKnora 知识库列表（包含名称、ID、描述，以及经部门/组织共享空间可见的知识库）。仅在当前会话已开启 WeKnora 知识库开关时生效；若提示未开启则按普通对话回答。List WeKnora knowledge bases, including ones visible through department/organization shared spaces, when WeKnora KB mode is enabled for this conversation.',
+      description: '列出当前配置的 StarMemory 知识库列表（包含名称、ID、描述，以及经部门/组织共享空间可见的知识库）。仅在当前会话已开启 StarMemory 知识库开关时生效；若提示未开启则按普通对话回答。List StarMemory knowledge bases, including ones visible through department/organization shared spaces, when StarMemory KB mode is enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {},
@@ -1321,7 +1321,7 @@ export function apply(ctx, config) {
       output: {
         schema: TOOL_KBS_OUTPUT,
         render(_args, value) {
-          if (!value.knowledgeBases.length) return [{ type: 'text', text: 'No accessible WeKnora knowledge bases.' }];
+          if (!value.knowledgeBases.length) return [{ type: 'text', text: 'No accessible StarMemory knowledge bases.' }];
           const lines = value.knowledgeBases.map(kb => `- ${kb.name} (id: ${kb.id}${kb.type ? `, type: ${kb.type}` : ''}${kb.shared ? `, shared${kb.organizationName ? `: ${kb.organizationName}` : ''}` : ''})${kb.description ? `: ${kb.description}` : ''}`);
           return [{ type: 'text', text: lines.join('\n') }];
         },
@@ -1353,7 +1353,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_search',
-      description: '检索私有 WeKnora 知识库原文切片与配图。仅当当前会话已开启 WeKnora 知识库开关或用户明确要求查询知识库时调用；若工具返回提示当前会话未开启知识库开关，则直接按普通对话回答，勿重复调用。【图文并茂】若返回结果包含知识库原图（weknora-image 代码块），必须在回答正文对应段落直接嵌入相关原图代码块，切勿把图片留在默认折叠的工具调用面板里。Search private WeKnora knowledge bases (active only when WeKnora KB mode is enabled for the current conversation) and embed relevant `weknora-image` blocks inline in your reply.',
+      description: '检索私有 StarMemory 知识库原文切片与配图。仅当当前会话已开启 StarMemory 知识库开关或用户明确要求查询知识库时调用；若工具返回提示当前会话未开启知识库开关，则直接按普通对话回答，勿重复调用。【图文并茂】若返回结果包含知识库原图（weknora-image 代码块），必须在回答正文对应段落直接嵌入相关原图代码块，切勿把图片留在默认折叠的工具调用面板里。Search private StarMemory knowledge bases (active only when StarMemory KB mode is enabled for the current conversation) and embed relevant `weknora-image` blocks inline in your reply.',
       parameters: {
         type: 'object',
         properties: {
@@ -1381,7 +1381,7 @@ export function apply(ctx, config) {
         render(_args, value) {
           const kbNames = Array.isArray(value.knowledgeBases) ? value.knowledgeBases.filter(Boolean) : [];
           const kbNote = kbNames.length ? ` (${kbNames.join(', ')})` : '';
-          if (!value.results.length) return [{ type: 'text', text: `No matching chunks found in WeKnora${kbNote} for "${value.query}".` }];
+          if (!value.results.length) return [{ type: 'text', text: `No matching chunks found in StarMemory${kbNote} for "${value.query}".` }];
           const blocks = value.results.map((item, idx) => {
             const score = item.score !== undefined ? ` | score: ${item.score.toFixed(3)}` : '';
             const imgs = item.imageCount ? ` | images: ${item.imageCount}` : '';
@@ -1455,11 +1455,11 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_ask',
-      description: '向私有 WeKnora 知识库发起端到端问答并返回综合回答与出处（仅在当前会话已开启 WeKnora 知识库开关时生效）。建议先调用 weknora_search 快速获取原文切片，必要时再调用本工具。【图文并茂】若返回结果包含 weknora-image 代码块，必须在回答正文对应段落直接嵌入相关原图。Ask private WeKnora knowledge bases when enabled for this conversation and embed returned `weknora-image` blocks inline in your reply.',
+      description: '向私有 StarMemory 知识库发起端到端问答并返回综合回答与出处（仅在当前会话已开启 StarMemory 知识库开关时生效）。建议先调用 weknora_search 快速获取原文切片，必要时再调用本工具。【图文并茂】若返回结果包含 weknora-image 代码块，必须在回答正文对应段落直接嵌入相关原图。Ask private StarMemory knowledge bases when enabled for this conversation and embed returned `weknora-image` blocks inline in your reply.',
       parameters: {
         type: 'object',
         properties: {
-          question: { type: 'string', description: 'Question to send to WeKnora.' },
+          question: { type: 'string', description: 'Question to send to StarMemory.' },
           knowledgeBaseIds: {
             type: 'array',
             items: { type: 'string' },
@@ -1473,19 +1473,19 @@ export function apply(ctx, config) {
           mode: {
             type: 'string',
             enum: ['knowledge', 'agent'],
-            description: 'Optional chat mode: knowledge (standard RAG) or agent (WeKnora agent chat).',
+            description: 'Optional chat mode: knowledge (standard RAG) or agent (StarMemory agent chat).',
           },
           agentId: {
             type: 'string',
-            description: 'Optional WeKnora agent ID when using agent mode.',
+            description: 'Optional StarMemory agent ID when using agent mode.',
           },
           webSearchEnabled: {
             type: 'boolean',
-            description: 'Optional flag to enable web search in WeKnora.',
+            description: 'Optional flag to enable web search in StarMemory.',
           },
           sessionId: {
             type: 'string',
-            description: 'Optional WeKnora session ID returned from an earlier weknora_ask call for multi-turn follow-up.',
+            description: 'Optional StarMemory session ID returned from an earlier weknora_ask call for multi-turn follow-up.',
           },
         },
         required: ['question'],
@@ -1495,8 +1495,8 @@ export function apply(ctx, config) {
         schema: TOOL_ASK_OUTPUT,
         render(_args, value) {
           const sources = value.sources.length ? `\n\nSources:\n${value.sources.map(title => `- ${title}`).join('\n')}` : '';
-          const state = value.noMatch ? 'WeKnora returned no matching source.\n' : '';
-          const truncated = value.truncated ? '\n\nWeKnora returned a shortened answer.' : '';
+          const state = value.noMatch ? 'StarMemory returned no matching source.\n' : '';
+          const truncated = value.truncated ? '\n\nStarMemory returned a shortened answer.' : '';
           const answer = annotateInlineImageRefs(value.answer, value.images);
           return [{ type: 'text', text: `${state}${answer}${sources}${truncated}${formatInlineImageNote(value.images)}` }];
         },
@@ -1554,7 +1554,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_list_docs',
-      description: '列出指定 WeKnora 知识库内的文档或 FAQ 清单（含 knowledge_id、标题与解析状态；仅在当前会话已开启 WeKnora 开关时生效）。List documents or FAQ entries inside a WeKnora knowledge base when enabled for this conversation.',
+      description: '列出指定 StarMemory 知识库内的文档或 FAQ 清单（含 knowledge_id、标题与解析状态；仅在当前会话已开启 StarMemory 开关时生效）。List documents or FAQ entries inside a StarMemory knowledge base when enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {
@@ -1617,7 +1617,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_read_chunks',
-      description: '按 knowledgeId 读取 WeKnora 文档的完整分块原文与内嵌原图，解决检索切片上下文不全的问题（仅在当前会话已开启 WeKnora 开关时生效）。【图文并茂】若返回结果包含 weknora-image 代码块，回答时必须将相关原图直接嵌入正文对应段落。Read ordered chunks and embedded images of a WeKnora document when enabled for this conversation.',
+      description: '按 knowledgeId 读取 StarMemory 文档的完整分块原文与内嵌原图，解决检索切片上下文不全的问题（仅在当前会话已开启 StarMemory 开关时生效）。【图文并茂】若返回结果包含 weknora-image 代码块，回答时必须将相关原图直接嵌入正文对应段落。Read ordered chunks and embedded images of a StarMemory document when enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {
@@ -1693,7 +1693,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_wiki_list',
-      description: '列出指定知识库的 Wiki 目录页面与摘要页，快速浏览全库知识结构并获取 slug 供 weknora_wiki_read 阅读（仅在当前会话已开启 WeKnora 开关时生效）。List Wiki pages and summaries in a WeKnora knowledge base when enabled for this conversation.',
+      description: '列出指定知识库的 Wiki 目录页面与摘要页，快速浏览全库知识结构并获取 slug 供 weknora_wiki_read 阅读（仅在当前会话已开启 StarMemory 开关时生效）。List Wiki pages and summaries in a StarMemory knowledge base when enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {
@@ -1744,7 +1744,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_wiki_read',
-      description: '阅读指定 WeKnora 知识库的 Wiki 索引页或具体页面全文，并返回双向链接（outLinks / inLinks）与页面原图（仅在当前会话已开启 WeKnora 开关时生效）。【图文并茂】若返回结果包含 weknora-image 代码块，回答时必须将相关原图直接嵌入正文对应段落。Read a WeKnora Wiki page when enabled for this conversation and embed relevant `weknora-image` blocks inline.',
+      description: '阅读指定 StarMemory 知识库的 Wiki 索引页或具体页面全文，并返回双向链接（outLinks / inLinks）与页面原图（仅在当前会话已开启 StarMemory 开关时生效）。【图文并茂】若返回结果包含 weknora-image 代码块，回答时必须将相关原图直接嵌入正文对应段落。Read a StarMemory Wiki page when enabled for this conversation and embed relevant `weknora-image` blocks inline.',
       parameters: {
         type: 'object',
         properties: {
@@ -1824,7 +1824,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_graph_search',
-      description: '按实体名称检索知识图谱关系，或留空 query 获取全库 Wiki 关系图谱概览（仅在当前会话已开启 WeKnora 开关时生效）。Search entities and relations in the WeKnora knowledge graph when enabled for this conversation.',
+      description: '按实体名称检索知识图谱关系，或留空 query 获取全库 Wiki 关系图谱概览（仅在当前会话已开启 StarMemory 开关时生效）。Search entities and relations in the StarMemory knowledge graph when enabled for this conversation.',
       parameters: {
         type: 'object',
         properties: {
@@ -1905,7 +1905,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_save_note',
-      description: '将排障结论、操作手册或 Markdown 笔记写入用户的 WeKnora 知识库（仅在当前会话已开启 WeKnora 开关且设置页开启「允许写入知识库」后生效）。Save a Markdown note into a WeKnora knowledge base (requires KB mode enabled for this conversation and allowWrite enabled in settings).',
+      description: '将排障结论、操作手册或 Markdown 笔记写入用户的 StarMemory 知识库（仅在当前会话已开启 StarMemory 开关且设置页开启「允许写入知识库」后生效）。Save a Markdown note into a StarMemory knowledge base (requires KB mode enabled for this conversation and allowWrite enabled in settings).',
       parameters: {
         type: 'object',
         properties: {
@@ -1952,7 +1952,7 @@ export function apply(ctx, config) {
     },
     {
       name: 'weknora_import_url',
-      description: '抓取指定网页 URL 并导入用户的 WeKnora 知识库（仅在当前会话已开启 WeKnora 开关且设置页开启「允许写入知识库」后生效）。Import a webpage URL into a WeKnora knowledge base (requires KB mode enabled for this conversation and allowWrite enabled in settings).',
+      description: '抓取指定网页 URL 并导入用户的 StarMemory 知识库（仅在当前会话已开启 StarMemory 开关且设置页开启「允许写入知识库」后生效）。Import a webpage URL into a StarMemory knowledge base (requires KB mode enabled for this conversation and allowWrite enabled in settings).',
       parameters: {
         type: 'object',
         properties: {
@@ -2021,5 +2021,5 @@ export function apply(ctx, config) {
       disposed = true;
       unregisterKbTools();
     };
-  }, 'WeKnora dynamic tools lifecycle');
+  }, 'StarMemory dynamic tools lifecycle');
 }

@@ -133,10 +133,10 @@ test('registers unique command definitionIds, all routes/tools, and persists set
   assert.equal(initialMode.enabled, false);
   await assert.rejects(
     registeredTools.get('weknora_search').execute({ query: 'ss4' }, { conversationId: 'conv-1' }),
-    /未开启 WeKnora 知识库开关/,
+    /未开启 StarMemory 知识库开关/,
   );
 
-  // Turning ON the WeKnora toggle for conv-1 enables only conv-1 while conv-2 stays OFF.
+  // Turning ON the StarMemory toggle for conv-1 enables only conv-1 while conv-2 stays OFF.
   const toggledMode = await (await modeFetch(new Request('http://localhost/api/weknora-visual/mode', {
     method: 'POST',
     headers: { cookie: 'owner', 'content-type': 'application/json' },
@@ -187,7 +187,7 @@ test('registers unique command definitionIds, all routes/tools, and persists set
   assert.equal(registeredTools.size, 10);
   await assert.rejects(
     registeredTools.get('weknora_search').execute({ query: 'ss4' }, { conversationId: 'conv-1' }),
-    /未开启 WeKnora 知识库开关/,
+    /未开启 StarMemory 知识库开关/,
   );
 
   // Settings route requires browser auth, persists updates (including Phase 1/2 flags), and never leaks raw apiKey.
@@ -572,7 +572,7 @@ test('isolates KB selection, chat mode, agent, and toggle across concurrent conv
     // User C (never enabled) is blocked without affecting A or B.
     await assert.rejects(
       askTool.execute({ question: 'from C' }, { conversationId: 'conv-C' }),
-      /未开启 WeKnora 知识库开关/,
+      /未开启 StarMemory 知识库开关/,
     );
 
     assert.match(askRequests[0].pathname, /\/agent-chat\//);
@@ -689,7 +689,7 @@ test('syncs active conversation to fallback slot when toolCtx omits conversation
     }));
     await assert.rejects(
       searchTool.execute({ query: '致远OA 邮件提醒' }, {}),
-      /未开启 WeKnora 知识库开关/,
+      /未开启 StarMemory 知识库开关/,
     );
 
     // 3. Switching back to conv-oa with activate=1 restores OA on fallback slot.

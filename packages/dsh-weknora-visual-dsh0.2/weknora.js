@@ -22,15 +22,15 @@ export class WeknoraError extends Error {
 }
 
 function invalidConfig(field) {
-  return new WeknoraError('INVALID_CONFIG', `Invalid WeKnora ${field}.`);
+  return new WeknoraError('INVALID_CONFIG', `Invalid StarMemory ${field}.`);
 }
 
 function invalidResponse() {
-  return new WeknoraError('INVALID_RESPONSE', 'WeKnora returned an invalid response.');
+  return new WeknoraError('INVALID_RESPONSE', 'StarMemory returned an invalid response.');
 }
 
 function invalidImage() {
-  return new WeknoraError('INVALID_IMAGE', 'WeKnora image location is unavailable or unsupported.');
+  return new WeknoraError('INVALID_IMAGE', 'StarMemory image location is unavailable or unsupported.');
 }
 
 function sanitizeDetail(text, secret) {
@@ -86,7 +86,7 @@ function validateTimeout(value) {
 }
 
 async function withDeadline(signal, milliseconds, operation) {
-  if (signal?.aborted) throw new WeknoraError('CANCELLED', 'WeKnora request was cancelled.');
+  if (signal?.aborted) throw new WeknoraError('CANCELLED', 'StarMemory request was cancelled.');
   const controller = new AbortController();
   let abort;
   const interrupted = new Promise((_, reject) => {
@@ -95,9 +95,9 @@ async function withDeadline(signal, milliseconds, operation) {
       controller.abort();
     };
   });
-  const onAbort = () => abort('CANCELLED', 'WeKnora request was cancelled.');
+  const onAbort = () => abort('CANCELLED', 'StarMemory request was cancelled.');
   signal?.addEventListener('abort', onAbort, { once: true });
-  const timer = setTimeout(() => abort('TIMEOUT', 'WeKnora request timed out.'), milliseconds);
+  const timer = setTimeout(() => abort('TIMEOUT', 'StarMemory request timed out.'), milliseconds);
   try {
     return await Promise.race([interrupted, operation(controller.signal)]);
   } finally {
@@ -122,7 +122,7 @@ async function consumeBody(response, limit, onChunk, limitError, signal, idleTim
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       idleTimedOut = true;
-      idleReject?.(new WeknoraError('TIMEOUT', 'WeKnora stream timed out while waiting for data.'));
+      idleReject?.(new WeknoraError('TIMEOUT', 'StarMemory stream timed out while waiting for data.'));
       ignoreCancellation(reader);
     }, idleTimeoutMs);
   };
@@ -143,12 +143,12 @@ async function consumeBody(response, limit, onChunk, limitError, signal, idleTim
         }
       } catch (error) {
         if (error instanceof WeknoraError) throw error;
-        throw new WeknoraError('NETWORK_ERROR', 'WeKnora response was interrupted.');
+        throw new WeknoraError('NETWORK_ERROR', 'StarMemory response was interrupted.');
       } finally {
         clearTimeout(idleTimer);
         idleReject = undefined;
       }
-      if (idleTimedOut) throw new WeknoraError('TIMEOUT', 'WeKnora stream timed out while waiting for data.');
+      if (idleTimedOut) throw new WeknoraError('TIMEOUT', 'StarMemory stream timed out while waiting for data.');
       if (chunk.done) {
         ended = true;
         break;
@@ -175,7 +175,7 @@ async function collectBytes(response, limit, limitError, signal) {
   return Buffer.concat(buffers);
 }
 
-const imageTooLarge = () => new WeknoraError('IMAGE_TOO_LARGE', 'WeKnora image exceeds the size limit.');
+const imageTooLarge = () => new WeknoraError('IMAGE_TOO_LARGE', 'StarMemory image exceeds the size limit.');
 
 // Preserve Markdown verbatim. The match is used solely to describe inline images.
 export function markdownImages(markdown) {
@@ -263,7 +263,7 @@ async function readChat(response, signal, { idleTimeoutMs, secret } = {}) {
         event.error ?? event.message ?? event.data?.error ?? event.data?.message ?? event.content,
         secret,
       );
-      throw new WeknoraError('CHAT_ERROR', 'WeKnora reported that the chat did not complete.', undefined, detail);
+      throw new WeknoraError('CHAT_ERROR', 'StarMemory reported that the chat did not complete.', undefined, detail);
     }
     const messageId = event.assistant_message_id ?? event.data?.assistant_message_id;
     if (typeof messageId === 'string' && PATH_ID.test(messageId)) assistantMessageId = messageId;
@@ -333,13 +333,13 @@ async function readChat(response, signal, { idleTimeoutMs, secret } = {}) {
     idleTimeoutMs,
   );
   if (!complete) consumeText(decoder.decode(), true);
-  // Current WeKnora sends answer.done before writing the final message and emits
+  // Current StarMemory sends answer.done before writing the final message and emits
   // complete after persistence. Older streams have only the answer.done event.
   // If a proxy closed right after answer.done when text is already present, gracefully
   // accept the answer instead of discarding it, unless there is unparsed trailing data.
   const hasAnswerDone = legacyDone && !buffer && !dataLines.length && (answerParts.length > 0 || !assistantMessageId);
   if (!complete && !hasAnswerDone) {
-    throw new WeknoraError('INCOMPLETE_STREAM', 'WeKnora chat ended before its completion event.');
+    throw new WeknoraError('INCOMPLETE_STREAM', 'StarMemory chat ended before its completion event.');
   }
   return { answer: answerParts.join(''), references, assistantMessageId, noMatch, truncated };
 }
@@ -414,7 +414,7 @@ export function createWeknoraClient({
         signal, redirect: 'manual', credentials: 'omit',
       });
     } catch {
-      throw new WeknoraError('NETWORK_ERROR', 'Could not connect to WeKnora.');
+      throw new WeknoraError('NETWORK_ERROR', 'Could not connect to StarMemory.');
     }
     if (!response.ok || response.redirected) {
       let detail;
@@ -435,7 +435,7 @@ export function createWeknoraClient({
         ? response.status : undefined;
       throw new WeknoraError(
         'HTTP_ERROR',
-        status ? `WeKnora returned HTTP ${status}.` : 'WeKnora rejected the request.',
+        status ? `StarMemory returned HTTP ${status}.` : 'StarMemory rejected the request.',
         status,
         detail,
       );
@@ -484,9 +484,9 @@ export function createWeknoraClient({
     return merged;
   }
 
-  // WeKnora exposes organization/department-shared KBs on a separate endpoint.
+  // StarMemory exposes organization/department-shared KBs on a separate endpoint.
   // Merge them into the normal list so the workbench, selectors and agent tools
-  // all follow the same department visibility rules the main WeKnora UI uses.
+  // all follow the same department visibility rules the main StarMemory UI uses.
   async function listSharedKnowledgeBases(signal) {
     let data;
     try {
@@ -517,11 +517,11 @@ export function createWeknoraClient({
     const allKbs = await listKnowledgeBases(signal);
     const byId = new Map(allKbs.map((row) => [row.id, row]));
     if (!configuredIds.every((id) => byId.has(id))) {
-      throw new WeknoraError('UNAUTHORIZED_KNOWLEDGE_BASE', 'The WeKnora credential cannot access every configured knowledge base.');
+      throw new WeknoraError('UNAUTHORIZED_KNOWLEDGE_BASE', 'The StarMemory credential cannot access every configured knowledge base.');
     }
     const basePool = configuredIds.length ? configuredIds.map((id) => byId.get(id)) : allKbs;
     if (!basePool.length) {
-      throw new WeknoraError('NO_KNOWLEDGE_BASES', 'The WeKnora credential has no accessible knowledge bases.');
+      throw new WeknoraError('NO_KNOWLEDGE_BASES', 'The StarMemory credential has no accessible knowledge bases.');
     }
     if (!requestedTargets || requestedTargets.length === 0) {
       return { selectedIds: basePool.map((row) => row.id), byId };
@@ -698,7 +698,7 @@ export function createWeknoraClient({
   }
 
   async function ask(query, signal, options = {}) {
-    if (typeof query !== 'string' || !query.trim()) throw new WeknoraError('INVALID_QUERY', 'Enter a WeKnora question.');
+    if (typeof query !== 'string' || !query.trim()) throw new WeknoraError('INVALID_QUERY', 'Enter a StarMemory question.');
     const { selectedIds, byId } = await resolveSelectedKbs(signal, options.knowledgeBaseIds);
     const selected = new Set(selectedIds);
     const resolvedTagIds = await resolveTagIds(selectedIds, options.tagIds, signal);
@@ -1021,7 +1021,7 @@ export function createWeknoraClient({
           credentials: 'omit',
         });
       } catch {
-        throw new WeknoraError('NETWORK_ERROR', 'Could not connect to WeKnora.');
+        throw new WeknoraError('NETWORK_ERROR', 'Could not connect to StarMemory.');
       }
       if (!response.ok || response.redirected) {
         let detail;
@@ -1036,7 +1036,7 @@ export function createWeknoraClient({
           ? response.status : undefined;
         throw new WeknoraError(
           'HTTP_ERROR',
-          status ? `WeKnora returned HTTP ${status}.` : 'WeKnora rejected the file upload.',
+          status ? `StarMemory returned HTTP ${status}.` : 'StarMemory rejected the file upload.',
           status,
           detail,
         );
@@ -1075,7 +1075,7 @@ export function createWeknoraClient({
 
   async function listChunks(knowledgeId, signal, { kbId, page = 1, pageSize = 20 } = {}) {
     if (typeof knowledgeId !== 'string' || !PATH_ID.test(knowledgeId.trim())) {
-      throw new WeknoraError('INVALID_QUERY', 'Enter a valid WeKnora knowledge document ID.');
+      throw new WeknoraError('INVALID_QUERY', 'Enter a valid StarMemory knowledge document ID.');
     }
     const id = knowledgeId.trim();
     const safePage = Number.isInteger(page) && page >= 1 ? page : 1;
@@ -1195,7 +1195,7 @@ export function createWeknoraClient({
       }
       if (value?.success === false) {
         const detail = sanitizeDetail(value?.error?.message ?? value?.message ?? value?.error, key);
-        throw new WeknoraError('HTTP_ERROR', 'WeKnora rejected the request.', undefined, detail);
+        throw new WeknoraError('HTTP_ERROR', 'StarMemory rejected the request.', undefined, detail);
       }
       if (value?.success === true && Object.hasOwn(value, 'data')) return value.data;
       if (value && typeof value === 'object') return value;
@@ -1520,7 +1520,7 @@ export function createWeknoraClient({
       const mimeType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
       if (!RASTER_MIME.has(mimeType)) {
         if (response.body) ignoreCancellation(response.body);
-        throw new WeknoraError('UNSUPPORTED_IMAGE', 'WeKnora did not return a supported raster image.');
+        throw new WeknoraError('UNSUPPORTED_IMAGE', 'StarMemory did not return a supported raster image.');
       }
       const bytes = await collectBytes(response, MAX_IMAGE_BYTES, imageTooLarge, deadline);
       if (!bytes.length) throw invalidImage();

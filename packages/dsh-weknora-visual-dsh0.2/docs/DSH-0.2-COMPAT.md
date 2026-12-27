@@ -5,17 +5,20 @@ This package is the community `dsh-weknora-visual` 0.6.0 compatibility line
 commit `c96a200`).
 
 The executable source is unchanged from that compatibility line. This copy
-sets the package version to `0.6.1-dsh0.2`, declares
+sets the package version to `0.6.2-dsh0.2`, declares
 `engines.dsh: ^0.2.2-rc.5` (which also excludes all 0.3.0 pre-releases),
 includes the preview docs in the npm
-package, documents the DSH 0.2.x install path, and adds the department
-shared-space synchronization described below.
+package, documents the DSH 0.2.x install path, adds the department
+shared-space synchronization described below, and adds a save-to-KB action to
+the DSH `conversation.chat.assistant-actions` slot. It also renames all
+user-facing WeKnora wording to StarMemory (technical IDs keep their compatible
+`weknora` names).
 
 Verified on macOS with Node 24.21.0:
 
-- DSH 0.2.2-rc.5: the WeKnora sidebar entry, the WeKnora knowledge-base
-  workbench, and the **Settings → WeKnora 知识库** page all render.
-- DSH 0.2.3-alpha.4: the WeKnora sidebar entry renders after first-run dialogs.
+- DSH 0.2.2-rc.5: the StarMemory sidebar entry, the StarMemory knowledge-base
+  workbench, and the **Settings → StarMemory 知识库** page all render.
+- DSH 0.2.3-alpha.4: the StarMemory sidebar entry renders after first-run dialogs.
 - The package's 36 Node tests pass, including shared-KB and shared-agent merge
   coverage and the fallback when those endpoints are absent or denied.
 - A fresh DSH 0.2.2-rc.5 profile can install the packaged `.tgz` with
@@ -33,10 +36,10 @@ rows carry `shared`, `organization_id`, `organization_name`, `permission` and
 `source_tenant_id`; the workbench shows a **Shared** badge with the
 organization/department name. `/api/v1/shared-agents` is also merged when the
 API key can list it. Both extra endpoints fall back cleanly on 403/404 so older
-WeKnora builds and retrieve-only keys keep their previous behavior.
+StarMemory builds and retrieve-only keys keep their previous behavior.
 
 Visibility remains a server-side decision (own department plus all ancestor
 departments; no sibling/child inheritance). Department CRUD and CSV roster
-import stay in the main WeKnora admin UI; the plugin only consumes the result.
+import stay in the main StarMemory admin UI; the plugin only consumes the result.
 The tenant API key maps to the tenant's earliest owner user, so that user must
 be present in the department roster for department-shared KBs to appear.

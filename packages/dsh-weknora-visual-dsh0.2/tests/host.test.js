@@ -68,7 +68,7 @@ test('records opaque image paths only inside Markdown image syntax and seals val
   assert.doesNotMatch(JSON.stringify(card.images), /resource:\/\/chart|\/r\/signed-1|assistantMessageId/);
 });
 
-test('strips inline WeKnora citation tags and think blocks cleanly', async () => {
+test('strips inline StarMemory citation tags and think blocks cleanly', async () => {
   const credentials = credentialStore();
   const cited = {
     ...result,

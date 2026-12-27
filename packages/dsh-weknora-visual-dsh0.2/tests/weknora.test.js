@@ -664,7 +664,7 @@ test('merges department-shared knowledge bases into the accessible KB list', asy
   await targeted.client.search('部门规范');
   assert.deepEqual(JSON.parse(targeted.calls[2].body).knowledge_base_ids, ['kb-shared']);
 
-  // Older WeKnora builds without the shared endpoint keep working with own KBs.
+  // Older StarMemory builds without the shared endpoint keep working with own KBs.
   const older = stub({ settings: { includeShared: true } });
   assert.deepEqual(await older.client.listKnowledgeBases(), rows);
   assert.equal(older.calls.length, 2);
