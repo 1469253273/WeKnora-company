@@ -6,7 +6,8 @@ commit `c96a200`).
 
 The executable source is unchanged from that compatibility line. This copy
 only sets the package version to `0.6.0-dsh0.2`, declares
-`engines.dsh: >=0.2.2-rc.5 <0.3.0`, includes the preview docs in the npm
+`engines.dsh: ^0.2.2-rc.5` (which also excludes all 0.3.0 pre-releases),
+includes the preview docs in the npm
 package, and documents the DSH 0.2.x install path.
 
 Verified on macOS with Node 24.21.0:
