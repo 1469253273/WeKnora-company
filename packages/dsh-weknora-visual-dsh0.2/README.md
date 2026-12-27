@@ -58,6 +58,11 @@ dsh plugin --profile web add ./dsh-weknora-visual-0.2
 - 使用与 WeKnora 卡片相同的 `save-manual` 保存路径；不修改当前对话，也不会把回答发给模型或外部网络。
 - 共享知识库也会出现在目标知识库下拉列表中，并显示其部门/共享空间信息。
 
+如果要的是 dsh-mnemon 那种自动日记归档、按轮召回和模型整理，可以把它作为
+dsh-mnemon 的 Memory Space Provider 接入，而不是复制一套记忆存储。完整安装、
+0.2.x Provider 登记补丁和 StarMemory 连接步骤见
+[`docs/starmemory-dsh-mnemon.md`](docs/starmemory-dsh-mnemon.md)。
+
 ---
 
 ## 部门共享空间同步

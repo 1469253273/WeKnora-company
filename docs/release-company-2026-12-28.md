@@ -32,6 +32,14 @@
 - 普通助手回答操作栏（与复制、点赞/点踩、新对话分支同一行）新增 **“存入 StarMemory 知识库”**：选择目标知识库和标题，把当前回答保存为 Markdown 笔记。
 - 用户可见的 WeKnora 品牌文案统一显示为 **StarMemory**；内部命令 `/weknora*`、工具名 `weknora_*`、API 路径和包名保持兼容不变。
 
+### 4. 与 dsh-mnemon 的知识沉淀组合
+
+补充了 [`starmemory-dsh-mnemon.md`](../packages/dsh-weknora-visual-dsh0.2/docs/starmemory-dsh-mnemon.md)：使用 dsh-mnemon 的
+Memory Space Provider 机制，把 StarMemory 知识库当作记忆空间，支持逐轮归档、
+按轮召回和可选的模型整理。已在临时 DSH `0.2.2-rc.5` 安装
+`dsh-mnemon@1.0.8` 与 `dsh-mnemon-weknora@0.4.7` 并确认“记忆系统”能加载。
+文档同时给出 0.2.x 的 Provider 登记补丁和 WeKnora Provider 连接字段。
+
 ## 升级步骤
 
 ### WeKnora 服务端
@@ -52,7 +60,7 @@ dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.2-dsh0.2.tgz
 dsh web
 ```
 
-安装包 SHA-256：`c39636a831230aa5ba43b87a6c661c381a4bfd3b994fa60f1be0ef77b2d4c647`
+安装包 SHA-256：`7dd81558f89f0ac6e352eb8d11f2612883acaa2613c63e0d07d8c172c105511e`
 
 安装后打开 **设置 → StarMemory 知识库**，填写 WeKnora 服务地址与 API Key，然后点击“测试连接并拉取知识库”。
 
