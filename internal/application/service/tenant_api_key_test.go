@@ -24,8 +24,9 @@ func TestTenantAPIKeyServiceCreateAPIKeyUsesSKPrefix(t *testing.T) {
 	svc := NewTenantAPIKeyService(repo)
 
 	result, err := svc.CreateAPIKey(ctx, interfaces.TenantAPIKeyCreateRequest{
-		TenantID: 42,
-		Name:     "integration",
+		TenantID:    42,
+		Name:        "integration",
+		OwnerUserID: "u-owner",
 	})
 	if err != nil {
 		t.Fatalf("CreateAPIKey returned error: %v", err)
@@ -35,6 +36,9 @@ func TestTenantAPIKeyServiceCreateAPIKeyUsesSKPrefix(t *testing.T) {
 	}
 	if result.APIKey.APIKey != result.Token {
 		t.Fatalf("created api_key = %q, want token %q", result.APIKey.APIKey, result.Token)
+	}
+	if result.APIKey.OwnerUserID != "u-owner" {
+		t.Fatalf("created owner_user_id = %q, want u-owner", result.APIKey.OwnerUserID)
 	}
 }
 

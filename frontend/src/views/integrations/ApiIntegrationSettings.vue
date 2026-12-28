@@ -113,6 +113,7 @@
                   <thead>
                     <tr>
                       <th>{{ $t('integrations.api.apiKeyName') }}</th>
+                      <th>{{ $t('integrations.api.apiKeyOwner') }}</th>
                       <th>{{ $t('integrations.api.apiKeyValue') }}</th>
                       <th>{{ $t('integrations.api.apiKeyAccessMode') }}</th>
                       <th>{{ $t('integrations.api.apiKeyKnowledgeScope') }}</th>
@@ -124,6 +125,11 @@
                     <tr v-for="key in apiKeys" :key="key.id">
                       <td>
                         <span class="api-key-name">{{ key.name }}</span>
+                      </td>
+                      <td>
+                        <span class="api-key-owner">
+                          {{ key.owner_user_id || $t('integrations.api.apiKeyOwnerLegacy') }}
+                        </span>
                       </td>
                       <td>
                         <code class="api-key-fingerprint">{{ formatKeyMaskedValue(key) }}</code>

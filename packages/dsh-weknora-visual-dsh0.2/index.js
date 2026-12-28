@@ -2,11 +2,15 @@ import { createHash } from 'node:crypto';
 import Schema from '@deepseek-ai/schemastery';
 import {
   createImageHandler,
+  createCandidateHandler,
+  createFeedbackHandler,
   createModeHandler,
   createSettingsHandler,
   createTestHandler,
   createWorkbenchHandler,
   DEFAULT_MODE_SESSION_KEY,
+  CANDIDATE_ROUTE,
+  FEEDBACK_ROUTE,
   IMAGE_ROUTE,
   loadModeStore,
   loadSavedSettings,
@@ -28,7 +32,7 @@ import {
   WORKBENCH_ROUTE,
 } from './host.js';
 import { createWeknoraClient, normalizeBaseUrl, WeknoraError } from './weknora.js';
-import { formatCompletedTurnForArchive, latestCompletedTurn } from './knowledge.js';
+import { archiveSessionID, currentTurnNumber, formatCompletedTurnForArchive, latestCompletedTurn } from './knowledge.js';
 
 export const name = 'weknora-visual';
 export const inject = ['commands', 'connection', 'credentials', 'tools'];
@@ -42,6 +46,7 @@ export const Config = Schema.object({
   knowledgeBaseIds: Schema.array(Schema.string()).default([]).description('可选：限定默认检索的知识库 ID 列表；留空则使用当前 Key 可见的全部知识库'),
   storageOrigins: Schema.array(Schema.string()).default([]).description('可选：允许加载外部公开图片的 HTTPS 源地址列表'),
   defaultSearchCount: Schema.number().step(1).min(1).max(20).default(6).description('纯检索（/weknora-search）默认返回切片数'),
+  searchMode: Schema.union(['fast', 'standard', 'deep']).default('fast').description('检索预算模式：fast 只搜一次且不读 chunk；standard 允许一次分块读取；deep 不限'),
   defaultChatMode: Schema.union(['knowledge', 'agent']).default('knowledge').description('默认问答模式：knowledge（标准 RAG）或 agent（智能体对话）'),
   defaultAgentId: Schema.string().default('').description('可选：默认使用的 StarMemory 智能体 ID（agent 模式生效）'),
   webSearchEnabled: Schema.boolean().default(false).description('默认开启联网搜索（需 StarMemory 服务端支持）'),
@@ -518,6 +523,50 @@ export function apply(ctx, config) {
   const archivedTurnKeys = new Set();
   const archivingTurnKeys = new Set();
   let archiveQueue = Promise.resolve();
+  const searchBudgets = new Map();
+
+  const getSearchBudget = (toolCtx) => {
+    let session = null;
+    try { session = toolCtx?.agent?.session ?? ctx.agent?.session ?? toolCtx?.session ?? null; } catch { /* ignore */ }
+    let key = '';
+    if (session) {
+      try {
+        const sessionId = archiveSessionID(session);
+        const turn = currentTurnNumber(session);
+        if (typeof turn === 'number') key = `${sessionId}:${turn}`;
+      } catch { /* fall through to the short-lived bucket */ }
+    }
+    // Without a live session + turn we cannot attribute a budget safely. Do
+    // not use a process-global bucket: that would block unrelated chats.
+    if (!key) return null;
+    let budget = searchBudgets.get(key);
+    if (!budget) {
+      budget = { search: 0, read: 0 };
+      searchBudgets.set(key, budget);
+      if (searchBudgets.size > 200) searchBudgets.delete(searchBudgets.keys().next().value);
+    }
+    return budget;
+  };
+
+  const enforceSearchBudget = async (kind, toolCtx) => {
+    const effective = await getEffectiveConfig();
+    const mode = effective.searchMode === 'standard' || effective.searchMode === 'deep' ? effective.searchMode : 'fast';
+    if (mode === 'deep') return { mode, budget: null };
+    const budget = getSearchBudget(toolCtx);
+    if (!budget) return { mode, budget: null };
+    if (kind === 'read' && mode === 'fast') {
+      throw new Error('FAST_SEARCH_READ_DISABLED: 快搜模式不读取整篇分块，请基于 weknora_search 返回的片段回答；如确需深读，请切换为 standard/deep 模式。');
+    }
+    if (kind === 'search' && budget.search >= 1) {
+      throw new Error('SEARCH_BUDGET_EXHAUSTED: 本轮检索预算已用完，请基于已获得的片段回答；如果仍不足，请明确告诉用户没有找到。');
+    }
+    if (kind === 'read' && budget.read >= 1) {
+      throw new Error('READ_BUDGET_EXHAUSTED: 本轮分块读取预算已用完，请基于已有内容回答。');
+    }
+    if (kind === 'search') budget.search += 1;
+    if (kind === 'read') budget.read += 1;
+    return { mode, budget };
+  };
 
   const rememberSession = (convKey, sessionId) => {
     if (!sessionId) return;
@@ -589,6 +638,9 @@ export function apply(ctx, config) {
       knowledgeBaseIds: Array.isArray(saved.knowledgeBaseIds) ? saved.knowledgeBaseIds : (config.knowledgeBaseIds ?? []),
       storageOrigins: Array.isArray(saved.storageOrigins) ? saved.storageOrigins : (config.storageOrigins ?? []),
       defaultSearchCount: saved.defaultSearchCount ?? config.defaultSearchCount ?? 6,
+      searchMode: saved.searchMode === 'standard' || saved.searchMode === 'deep'
+        ? saved.searchMode
+        : (config.searchMode === 'standard' || config.searchMode === 'deep' ? config.searchMode : 'fast'),
       defaultChatMode: saved.defaultChatMode === 'agent' || saved.defaultChatMode === 'knowledge'
         ? saved.defaultChatMode
         : (config.defaultChatMode === 'agent' ? 'agent' : 'knowledge'),
@@ -666,6 +718,7 @@ export function apply(ctx, config) {
       knowledgeBaseIds: effective.knowledgeBaseIds,
       storageOrigins: effective.storageOrigins,
       defaultSearchCount: effective.defaultSearchCount,
+      searchMode: effective.searchMode,
       defaultChatMode: effective.defaultChatMode,
       defaultAgentId: effective.defaultAgentId,
       webSearchEnabled: effective.webSearchEnabled,
@@ -750,7 +803,15 @@ export function apply(ctx, config) {
         const kbId = String(effective.autoArchiveKnowledgeBaseId ?? '').trim();
         if (!kbId) return;
         const client = await makeClient();
-        await client.saveManualKnowledge(kbId, { title: archive.title, content: archive.content });
+        await client.createKnowledgeCandidate({
+          source_type: 'auto_archive',
+          source_session_id: archive.sessionId,
+          source_message_id: '',
+          feedback_id: 0,
+          title: archive.title,
+          content: archive.content,
+          target_knowledge_base_id: kbId,
+        });
         archivedTurnKeys.add(key);
         if (archivedTurnKeys.size > 2000) {
           const oldest = archivedTurnKeys.values().next().value;
@@ -762,6 +823,86 @@ export function apply(ctx, config) {
         archivingTurnKeys.delete(key);
       }
     }).catch(() => {});
+  };
+
+  const submitKnowledgeFeedback = async (input) => {
+    const client = await makeClient();
+    return client.createKnowledgeFeedback({
+      session_id: input.sessionId,
+      message_id: input.messageId,
+      query: input.query,
+      answer: input.answer,
+      rating: input.rating,
+      reason: input.reason,
+      comment: input.comment,
+      source_titles: input.sourceTitles,
+    });
+  };
+
+  const listKnowledgeFeedback = async (params) => {
+    const client = await makeClient();
+    return client.listKnowledgeFeedback(undefined, params);
+  };
+
+  const updateKnowledgeFeedback = async (id, patch) => {
+    const client = await makeClient();
+    return client.updateKnowledgeFeedback(id, patch);
+  };
+
+  const submitKnowledgeCandidate = async (input) => {
+    const client = await makeClient();
+    const candidate = await client.createKnowledgeCandidate({
+      source_type: input.sourceType,
+      source_session_id: input.sourceSessionId,
+      source_message_id: input.sourceMessageId,
+      feedback_id: input.feedbackId,
+      title: input.title,
+      content: input.content,
+      target_knowledge_base_id: input.targetKnowledgeBaseId,
+    });
+    return { candidate };
+  };
+
+  const listKnowledgeCandidates = async (params) => {
+    const client = await makeClient();
+    return client.listKnowledgeCandidates(undefined, params);
+  };
+
+  const approveKnowledgeCandidate = async (id) => {
+    await ensureWriteAllowed();
+    const client = await makeClient();
+    const pending = await client.listKnowledgeCandidates(undefined, { status: 'pending', limit: 100 });
+    const candidate = (pending.items || []).find(item => Number(item.id) === Number(id));
+    if (!candidate) throw new Error('待审核候选不存在，或已被处理');
+    const effective = await getEffectiveConfig();
+    const kbId = String(candidate.target_knowledge_base_id || effective.autoArchiveKnowledgeBaseId || '').trim();
+    if (!kbId) throw new Error('请先设置沉淀目标知识库，再审核通过');
+    const saved = await client.saveManualKnowledge(kbId, {
+      title: candidate.title || 'StarMemory 知识沉淀',
+      content: candidate.content,
+    });
+    const updated = await client.updateKnowledgeCandidate(id, {
+      status: 'approved',
+      knowledge_id: saved.id,
+      target_knowledge_base_id: kbId,
+    });
+    return {
+      candidate: updated,
+      document: {
+        id: saved.id,
+        title: saved.title,
+        knowledgeBase: saved.knowledgeBase,
+      },
+    };
+  };
+
+  const rejectKnowledgeCandidate = async (id, note) => {
+    const client = await makeClient();
+    const candidate = await client.updateKnowledgeCandidate(id, {
+      status: 'rejected',
+      ...(note ? { review_note: note } : {}),
+    });
+    return { candidate };
   };
 
   const resolveRuntimeOptions = async (explicit = {}, effective, convKey = '') => {
@@ -889,6 +1030,31 @@ export function apply(ctx, config) {
     requestBody: 'buffered',
     fetch: createTestHandler({ connection: ctx.connection, testConnection }),
   }), 'StarMemory test route');
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: FEEDBACK_ROUTE,
+    methods: ['GET', 'POST'],
+    requestBody: 'buffered',
+    fetch: createFeedbackHandler({
+      connection: ctx.connection,
+      submitFeedback: submitKnowledgeFeedback,
+      listFeedback: listKnowledgeFeedback,
+      updateFeedback: updateKnowledgeFeedback,
+    }),
+  }), 'StarMemory knowledge feedback route');
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: CANDIDATE_ROUTE,
+    methods: ['GET', 'POST'],
+    requestBody: 'buffered',
+    fetch: createCandidateHandler({
+      connection: ctx.connection,
+      listCandidates: listKnowledgeCandidates,
+      submitCandidate: submitKnowledgeCandidate,
+      approveCandidate: approveKnowledgeCandidate,
+      rejectCandidate: rejectKnowledgeCandidate,
+    }),
+  }), 'StarMemory knowledge candidate route');
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: WORKBENCH_ROUTE,
@@ -1458,11 +1624,18 @@ export function apply(ctx, config) {
         const { signal } = toolCtx;
         try {
           const { convKey } = await ensureSessionKbEnabled(toolCtx);
+          const { mode } = await enforceSearchBudget('search', toolCtx);
+          let matchCount = args?.matchCount;
+          if (mode === 'fast') {
+            const effective = await getEffectiveConfig();
+            const requested = Number.isInteger(matchCount) && matchCount >= 1 ? Math.min(matchCount, 20) : effective.defaultSearchCount;
+            matchCount = Math.min(requested, 6);
+          }
           const result = await search(args?.query, signal, {
             convKey,
             knowledgeBaseIds: args?.knowledgeBaseIds,
             tagIds: args?.tagIds,
-            matchCount: args?.matchCount,
+            matchCount,
           });
           const seenPaths = new Set();
           const images = [];
@@ -1700,12 +1873,16 @@ export function apply(ctx, config) {
         const { signal } = toolCtx;
         try {
           const { convKey } = await ensureSessionKbEnabled(toolCtx);
+          const { mode } = await enforceSearchBudget('read', toolCtx);
           const client = await makeClient();
           const kbId = await resolveDefaultSingleKb(args?.knowledgeBaseId, convKey);
+          const pageSize = mode === 'standard'
+            ? Math.min(Number.isInteger(args?.pageSize) && args.pageSize >= 1 ? args.pageSize : 8, 8)
+            : args?.pageSize;
           const raw = await client.listChunks(args?.knowledgeId, signal, {
             kbId: kbId || undefined,
             page: args?.page,
-            pageSize: args?.pageSize,
+            pageSize,
           });
           const res = await prepareChunksResult(raw, ctx.credentials, await computeScope());
           const seenPaths = new Set();

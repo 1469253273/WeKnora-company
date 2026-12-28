@@ -848,6 +848,51 @@ export function createWeknoraClient({
     };
   }
 
+  async function createKnowledgeFeedback(input, signal) {
+    const data = await json('/knowledge-feedback', { method: 'POST', body: input }, signal);
+    if (!data || typeof data.id !== 'number') throw invalidResponse();
+    return data;
+  }
+
+  async function listKnowledgeFeedback(signal, { status = '', q = '', limit = 30, offset = 0 } = {}) {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) params.set('status', status);
+    if (q) params.set('q', q);
+    const data = await json(`/knowledge-feedback?${params}`, {}, signal);
+    if (!data || !Array.isArray(data.items)) throw invalidResponse();
+    return data;
+  }
+
+  async function updateKnowledgeFeedback(id, patch, signal) {
+    const data = await json(`/knowledge-feedback/${encodeURIComponent(String(id))}`, {
+      method: 'PATCH', body: patch,
+    }, signal);
+    if (!data || typeof data.id !== 'number') throw invalidResponse();
+    return data;
+  }
+
+  async function createKnowledgeCandidate(input, signal) {
+    const data = await json('/knowledge-candidates', { method: 'POST', body: input }, signal);
+    if (!data || typeof data.id !== 'number') throw invalidResponse();
+    return data;
+  }
+
+  async function listKnowledgeCandidates(signal, { status = '', limit = 30, offset = 0 } = {}) {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) params.set('status', status);
+    const data = await json(`/knowledge-candidates?${params}`, {}, signal);
+    if (!data || !Array.isArray(data.items)) throw invalidResponse();
+    return data;
+  }
+
+  async function updateKnowledgeCandidate(id, patch, signal) {
+    const data = await json(`/knowledge-candidates/${encodeURIComponent(String(id))}`, {
+      method: 'PATCH', body: patch,
+    }, signal);
+    if (!data || typeof data.id !== 'number') throw invalidResponse();
+    return data;
+  }
+
   async function resolveSingleKb(signal, kbTarget) {
     const requested = typeof kbTarget === 'string' && kbTarget.trim() ? [kbTarget.trim()] : undefined;
     const { selectedIds, byId } = await resolveSelectedKbs(signal, requested);
@@ -1539,6 +1584,12 @@ export function createWeknoraClient({
     assignKnowledgeTag,
     ask,
     search,
+    createKnowledgeFeedback,
+    listKnowledgeFeedback,
+    updateKnowledgeFeedback,
+    createKnowledgeCandidate,
+    listKnowledgeCandidates,
+    updateKnowledgeCandidate,
     listDocuments,
     listChunks,
     downloadKnowledgeFile,

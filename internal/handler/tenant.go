@@ -165,6 +165,7 @@ type tenantAPIKeyResponse struct {
 	ID               uint64                `json:"id"`
 	ScopeType        types.APIKeyScopeType `json:"scope_type"`
 	Name             string                `json:"name"`
+	OwnerUserID      string                `json:"owner_user_id,omitempty"`
 	APIKey           string                `json:"api_key"`
 	FullAccess       bool                  `json:"full_access"`
 	KnowledgeBaseIDs types.StringArray     `json:"knowledge_base_ids"`
@@ -676,9 +677,11 @@ func (h *TenantHandler) CreateAPIKey(c *gin.Context) {
 		}
 		expiresAt = &t
 	}
+	ownerUserID, _ := types.UserIDFromContext(ctx)
 	result, err := h.apiKeyService.CreateAPIKey(ctx, interfaces.TenantAPIKeyCreateRequest{
 		TenantID:         id,
 		Name:             req.Name,
+		OwnerUserID:      ownerUserID,
 		FullAccess:       req.FullAccess,
 		KnowledgeBaseIDs: req.KnowledgeBaseIDs,
 		Capabilities:     req.Capabilities,
@@ -764,6 +767,7 @@ func tenantAPIKeyForResponse(key *types.TenantAPIKey) tenantAPIKeyResponse {
 		ID:               key.ID,
 		ScopeType:        types.NormalizeAPIKeyScopeType(key.ScopeType),
 		Name:             key.Name,
+		OwnerUserID:      key.OwnerUserID,
 		APIKey:           key.APIKey,
 		FullAccess:       key.FullAccess,
 		KnowledgeBaseIDs: key.KnowledgeBaseIDs,

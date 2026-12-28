@@ -361,6 +361,8 @@ export default {
       createApiKeyDialogDesc: 'Выберите возможности ключа и доступный диапазон баз знаний.',
       noApiKeys: 'Нет API keys',
       apiKeyName: 'Название',
+      apiKeyOwner: 'Аккаунт-владелец',
+      apiKeyOwnerLegacy: 'Старый общий идентификатор',
       apiKeyValue: 'API Key',
       apiKeyNamePlaceholder: 'Например: MCP только чтение',
       apiKeyNameRequired: 'Введите название API key',

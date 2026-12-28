@@ -361,6 +361,8 @@ export default {
       createApiKeyDialogDesc: '이 API Key가 사용할 기능과 지식베이스 범위를 선택하세요.',
       noApiKeys: 'API Key 없음',
       apiKeyName: '이름',
+      apiKeyOwner: '소유 계정',
+      apiKeyOwnerLegacy: '레거시 공유 ID',
       apiKeyValue: 'API Key',
       apiKeyNamePlaceholder: '예: MCP 읽기 전용',
       apiKeyNameRequired: 'API Key 이름을 입력하세요',

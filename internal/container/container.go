@@ -824,6 +824,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	}))
 	must(container.Provide(handler.NewOrganizationHandler))
 	must(container.Provide(handler.NewMemoryHandler))
+	must(container.Provide(handler.NewKnowledgeFeedbackHandler))
 	must(container.Provide(handler.NewAutomationHandler))
 
 	// Data source handler

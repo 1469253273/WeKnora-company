@@ -5,6 +5,8 @@ export const SETTINGS_ROUTE = '/api/weknora-visual/settings';
 export const TEST_ROUTE = '/api/weknora-visual/test';
 export const WORKBENCH_ROUTE = '/api/weknora-visual/workbench';
 export const MODE_ROUTE = '/api/weknora-visual/mode';
+export const FEEDBACK_ROUTE = '/api/weknora-visual/feedback';
+export const CANDIDATE_ROUTE = '/api/weknora-visual/candidate';
 const MEDIA_CREDENTIAL = 'weknora-visual/image-tokens';
 const ALIAS_CREDENTIAL = 'weknora-visual/image-aliases';
 const MAX_IMAGE_ALIASES = 300;
@@ -100,6 +102,9 @@ export async function saveSettings(credentials, patch) {
     }
     if (Number.isInteger(patch.defaultSearchCount) && patch.defaultSearchCount >= 1 && patch.defaultSearchCount <= 20) {
       next.defaultSearchCount = patch.defaultSearchCount;
+    }
+    if (patch.searchMode === 'fast' || patch.searchMode === 'standard' || patch.searchMode === 'deep') {
+      next.searchMode = patch.searchMode;
     }
     if (Number.isInteger(patch.requestTimeoutMs) && patch.requestTimeoutMs >= 1_000 && patch.requestTimeoutMs <= 120_000) {
       next.requestTimeoutMs = patch.requestTimeoutMs;
@@ -679,6 +684,127 @@ export function createSettingsHandler({ connection, getPublicSettings, updateSet
       return jsonRes({ ok: false, error: 'Method not allowed' }, 405);
     } catch (error) {
       return jsonRes({ ok: false, error: error instanceof Error ? error.message : 'Failed to handle settings' }, 400);
+    }
+  };
+}
+
+/**
+ * Browser-same-origin bridge for the StarMemory knowledge-feedback inbox.
+ * GET lists the inbox, POST action=submit records reader feedback, and
+ * POST action=update changes the workflow status of one item.
+ */
+export function createFeedbackHandler({ connection, submitFeedback, listFeedback, updateFeedback }) {
+  const jsonRes = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+  return async (request) => {
+    const rejected = admitBrowser(connection, request);
+    if (rejected) return jsonRes({ ok: false, error: 'Unauthorized' }, rejected);
+    try {
+      if (request.method === 'GET') {
+        const url = new URL(request.url);
+        const limit = Number.parseInt(url.searchParams.get('limit') || '30', 10);
+        const offset = Number.parseInt(url.searchParams.get('offset') || '0', 10);
+        const data = await listFeedback({
+          status: url.searchParams.get('status') || '',
+          q: url.searchParams.get('q') || '',
+          limit: Number.isFinite(limit) ? limit : 30,
+          offset: Number.isFinite(offset) ? offset : 0,
+        });
+        return jsonRes({ ok: true, ...data });
+      }
+      if (request.method !== 'POST') return jsonRes({ ok: false, error: 'Method not allowed' }, 405);
+      let body;
+      try { body = await request.json(); } catch {
+        return jsonRes({ ok: false, error: 'Invalid JSON body' }, 400);
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonRes({ ok: false, error: 'Invalid feedback payload' }, 400);
+      }
+      if (body.action === 'submit') {
+        const feedback = await submitFeedback({
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
+          messageId: typeof body.messageId === 'string' ? body.messageId : '',
+          query: typeof body.query === 'string' ? body.query : '',
+          answer: typeof body.answer === 'string' ? body.answer : '',
+          rating: body.rating === 'helpful' ? 'helpful' : 'unhelpful',
+          reason: typeof body.reason === 'string' ? body.reason : '',
+          comment: typeof body.comment === 'string' ? body.comment : '',
+          sourceTitles: Array.isArray(body.sourceTitles) ? body.sourceTitles.filter(x => typeof x === 'string').slice(0, 20) : [],
+        });
+        return jsonRes({ ok: true, feedback });
+      }
+      if (body.action === 'update') {
+        const id = Number.parseInt(String(body.id ?? ''), 10);
+        if (!Number.isSafeInteger(id) || id <= 0) return jsonRes({ ok: false, error: 'Invalid feedback id' }, 400);
+        const feedback = await updateFeedback(id, {
+          ...(typeof body.status === 'string' ? { status: body.status } : {}),
+          ...(typeof body.resolution_note === 'string' ? { resolution_note: body.resolution_note } : {}),
+        });
+        return jsonRes({ ok: true, feedback });
+      }
+      return jsonRes({ ok: false, error: 'Unknown feedback action' }, 400);
+    } catch (error) {
+      return jsonRes({ ok: false, error: error instanceof Error ? error.message : 'Failed to handle feedback' }, 400);
+    }
+  };
+}
+
+/**
+ * Browser bridge for the reviewable knowledge-precipitation queue.
+ * Approving a candidate is orchestrated in the host: create the real manual
+ * knowledge document in the target KB, then mark the candidate approved with
+ * that document id.
+ */
+export function createCandidateHandler({ connection, listCandidates, submitCandidate, approveCandidate, rejectCandidate }) {
+  const jsonRes = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+  return async (request) => {
+    const rejected = admitBrowser(connection, request);
+    if (rejected) return jsonRes({ ok: false, error: 'Unauthorized' }, rejected);
+    try {
+      if (request.method === 'GET') {
+        const url = new URL(request.url);
+        const limit = Number.parseInt(url.searchParams.get('limit') || '30', 10);
+        const offset = Number.parseInt(url.searchParams.get('offset') || '0', 10);
+        const data = await listCandidates({
+          status: url.searchParams.get('status') || '',
+          limit: Number.isFinite(limit) ? limit : 30,
+          offset: Number.isFinite(offset) ? offset : 0,
+        });
+        return jsonRes({ ok: true, ...data });
+      }
+      if (request.method !== 'POST') return jsonRes({ ok: false, error: 'Method not allowed' }, 405);
+      let body;
+      try { body = await request.json(); } catch {
+        return jsonRes({ ok: false, error: 'Invalid JSON body' }, 400);
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonRes({ ok: false, error: 'Invalid candidate payload' }, 400);
+      }
+      const id = Number.parseInt(String(body.id ?? ''), 10);
+      if (body.action === 'approve') {
+        if (!Number.isSafeInteger(id) || id <= 0) return jsonRes({ ok: false, error: 'Invalid candidate id' }, 400);
+        const data = await approveCandidate(id);
+        return jsonRes({ ok: true, ...data });
+      }
+      if (body.action === 'reject') {
+        if (!Number.isSafeInteger(id) || id <= 0) return jsonRes({ ok: false, error: 'Invalid candidate id' }, 400);
+        const data = await rejectCandidate(id, typeof body.note === 'string' ? body.note : '');
+        return jsonRes({ ok: true, ...data });
+      }
+      if (body.action === 'submit') {
+        const data = await submitCandidate({
+          sourceType: typeof body.sourceType === 'string' ? body.sourceType : 'feedback',
+          sourceSessionId: typeof body.sourceSessionId === 'string' ? body.sourceSessionId : '',
+          sourceMessageId: typeof body.sourceMessageId === 'string' ? body.sourceMessageId : '',
+          feedbackId: Number.isSafeInteger(Number(body.feedbackId)) ? Number(body.feedbackId) : 0,
+          title: typeof body.title === 'string' ? body.title : '',
+          content: typeof body.content === 'string' ? body.content : '',
+          targetKnowledgeBaseId: typeof body.targetKnowledgeBaseId === 'string' ? body.targetKnowledgeBaseId : '',
+        });
+        return jsonRes({ ok: true, ...data });
+      }
+      return jsonRes({ ok: false, error: 'Unknown candidate action' }, 400);
+    } catch (error) {
+      return jsonRes({ ok: false, error: error instanceof Error ? error.message : 'Failed to handle candidate' }, 400);
     }
   };
 }

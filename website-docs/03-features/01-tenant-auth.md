@@ -394,6 +394,20 @@ apiKeyRetrieve(base) / apiKeyChat(base) / apiKeyIngest(base) / ...
 | `GET /system/admin/settings` | platform key + `system_settings_read` |
 | `POST /system/admin/runtime/queues/:queue/tasks/:task_id/actions/:action` | platform key + `system_runtime_manage` |
 
+#### Key 归属账号（owner_user_id） {#_4-2-owner-user}
+
+登录用户在工作空间创建 tenant API Key 时，服务端会把创建者账号记在
+`owner_user_id`。通过这类 Key 发起的请求会以该用户的身份计算部门共享可见性
+和个人长期记忆，不再落入租户默认 owner；Key 的 `capabilities` 与
+`knowledge_base_ids` 仍是 API 路径的授权依据，不会因为绑定了账号而获得租户
+角色。创建用户被移出空间或停用后，该 Key 会返回 401。
+
+旧版 Key 的 `owner_user_id` 为空，继续使用原有的租户级机器身份。升级后请让
+用户重新创建自己的 Key（或在 API 集成页确认 Key 的「归属账号」），旧 Key 不会
+自动猜到创建者。若空间显式启用了 `api-principal-config` 的 `direct_header` /
+`signed_token` 外部用户身份，该 Principal 仍用于会话和记忆；部门可见性使用
+Key 的归属账号。
+
 #### KB Allow-list {#_4-3-kb-allow-list}
 
 `KnowledgeBaseIDs` 非空时 key 只能触达清单内的 KB（`knowledge_api_key_scope_test.go` 佐证）：

@@ -878,6 +878,8 @@ export default {
       createApiKeyDialogDesc: 'このキーに付与する権限とナレッジベースの範囲を選択します。',
       noApiKeys: 'APIキーがありません',
       apiKeyName: '名前',
+      apiKeyOwner: '所有者アカウント',
+      apiKeyOwnerLegacy: '旧共有ID',
       apiKeyValue: 'APIキー',
       apiKeyNamePlaceholder: '例: MCP読み取り専用アクセス',
       apiKeyNameRequired: 'APIキー名を入力してください',

@@ -2,8 +2,8 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-16a34a?style=flat-square)](https://github.com/pc439527/dsh-weknora-visual)
 [![StarMemory API](https://img.shields.io/badge/WeKnora-API%20v1-3b82f6?style=flat-square)](https://github.com/Tencent/WeKnora)
-[![Version](https://img.shields.io/badge/version-0.6.3--dsh0.2-22c55e?style=flat-square)](#)
-[![Tests](https://img.shields.io/badge/tests-38%20passed-22c55e?style=flat-square)](#开发与测试)
+[![Version](https://img.shields.io/badge/version-0.7.0--dsh0.2-22c55e?style=flat-square)](#)
+[![Tests](https://img.shields.io/badge/tests-40%20passed-22c55e?style=flat-square)](#开发与测试)
 
 > **DSH 0.2.x 兼容版**：基于社区版 `0.6.0`（commit `c8db0a7`），保留其 DSH 0.2.x 接口。
 > 已实测通过 DSH `0.2.2-rc.5` 和 `0.2.3-alpha.4`；DSH 0.3.0 及以上请使用上游 0.7.0。
@@ -32,11 +32,11 @@
 
 ## 在 DSH 0.2.x 中安装
 
-1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.6.3-dsh0.2.tgz`，可用 `npm pack` 生成）。
+1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.7.0-dsh0.2.tgz`，可用 `npm pack` 生成）。
 2. 安装到正在使用的 profile：
 
    ```sh
-   dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.3-dsh0.2.tgz
+   dsh plugin --profile web add ./local-dsh-weknora-visual-0.7.0-dsh0.2.tgz
    ```
 
 3. 启动 `dsh web`，在 **设置 → StarMemory 知识库** 填写服务地址和 API Key；保存后点「测试连接并拉取知识库」。
@@ -62,12 +62,38 @@ dsh plugin --profile web add ./dsh-weknora-visual-0.2
 
 在 **设置 → StarMemory 知识库 → 知识沉淀** 开启「自动沉淀已完成的对话」，
 填入目标知识库 ID，并确认已开启「允许写入知识库」。之后每轮对话完成时，
-插件会把这一轮的用户正文和模型回答正文保存成一条 StarMemory 知识库笔记。
+插件会把这一轮的用户正文和模型回答正文放进待审核的 **「沉淀候选」**。
 
 - 只收录用户的消息和模型的文本回答；不收录推理过程、工具调用、系统/开发者注入内容。
-- 每轮一条 Markdown 笔记，标题包含时间、会话短号和轮次；超长内容会保留头尾并标注截断。
+- 候选默认**不参与检索**；在设置页的「沉淀候选」里点击「审核通过并入库」后，才创建正式 Markdown 知识库笔记。候选可以拒绝，完全相同的待审核内容会自动去重。
 - 知识沉淀由 StarMemory 插件自身完成，不需要下载或安装 dsh-mnemon，也不使用第二个记忆存储。
 - 部门共享知识库同样可以作为沉淀目标；写入权限仍由 StarMemory 服务端判断。
+
+### 知识反馈与审核闭环
+
+- 每条普通回答的操作栏新增「知识反馈」按钮：选择没有找到 / 不准确 / 已过期 / 不完整 / 看不到资料 / 其他，可补充说明；问题、回答和来源标题会保存在 StarMemory 后端的 `knowledge_feedback` 表。
+- 设置页的「知识反馈」列表展示待处理项，可标为已处理或忽略；也可以「转为知识候选」并自动写入沉淀候选箱。
+- 「沉淀候选」区支持审核通过并入库、拒绝；通过与入库由插件调用服务端 API 完成，候选 ID 与正式知识文档 ID 会记录下来。
+- 候选、反馈都不进入模型上下文，只有审核通过的知识库笔记才会被检索。
+
+### 按用户 API Key 绑定身份
+
+登录用户在「API 集成」创建 API Key 时，服务端记录 `owner_user_id`。使用这类 Key 时：
+
+- 部门共享空间可见性按 Key 所属用户计算，个人长期记忆也使用同一个用户主体；
+- Key 的 `capabilities` 和 `knowledge_base_ids` 仍然单独约束 API 权限；
+- Key 所属账号被移出空间或停用后，Key 会返回 401；
+- 升级前创建的旧 Key 没有 `owner_user_id`，仍是租户级机器身份。升级后请用户重新创建自己的 API Key。
+
+### 快搜模式
+
+设置页的高级选项提供 `fast` / `standard` / `deep` 三档检索预算（默认 `fast`）：
+
+- **fast**：每轮最多 1 次 `weknora_search`，Top 6；禁止调用 `weknora_read_chunks`。
+- **standard**：每轮 1 次搜索 + 1 次分块读取，单次最多 8 个 chunk。
+- **deep**：不设插件级限制。
+
+预算按会话和轮次计数；超出时工具会提示模型基于现有片段回答，不要再循环取 chunk。
 
 ---
 
@@ -80,7 +106,7 @@ dsh plugin --profile web add ./dsh-weknora-visual-0.2
 - 插件也会尝试读取 `/api/v1/shared-agents`，合并当前部门链可用的共享智能体；接口要求 API Key 具备 `manage_spaces` 或 full-access 权限，否则自动回退为只看自己的智能体。
 - 部门的新增、改名、层级调整、CSV 名单导入和共享空间绑定仍在 StarMemory 主站的 **系统管理员 → 部门管理** 里维护；插件会同步它的权限结果，不另外重复一套管理界面。
 
-注意：StarMemory 的租户 API Key 在服务端会映射到租户最早的 owner 用户。请把该用户也放进部门名单，部门共享空间才会通过这个 Key 出现在 DSH 插件中；平台型 API Key 的合成身份没有部门关系，不能带出部门共享空间。
+注意：新版中，登录用户创建的 API Key 会以该用户身份计算部门共享可见性与个人长期记忆；升级前的旧 Key 仍沿用租户默认身份，需要用户重新创建。平台型 API Key 的合成身份没有部门关系，不能带出部门共享空间。
 
 ---
 

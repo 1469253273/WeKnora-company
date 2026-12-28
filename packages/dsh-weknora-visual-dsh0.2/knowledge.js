@@ -36,6 +36,22 @@ function sessionIdOf(session) {
   return typeof id === 'string' && id ? id : 'unknown';
 }
 
+/** Stable session identifier used by the search-budget ledger. */
+export function archiveSessionID(session) {
+  return sessionIdOf(session);
+}
+
+/** Last turn/start observed in the session, used to scope per-turn budgets. */
+export function currentTurnNumber(session) {
+  if (typeof session?.eventAt !== 'function') return undefined;
+  const length = sessionLength(session);
+  for (let i = length - 1; i >= 0; i -= 1) {
+    const event = session.eventAt(i);
+    if (event?.type === 'turn/start' && typeof event.data?.turn === 'number') return event.data.turn;
+  }
+  return undefined;
+}
+
 function isModelAssistantEvent(event) {
   if (event?.type !== 'assistant/message') return false;
   const message = event.data?.message;

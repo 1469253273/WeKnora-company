@@ -16,14 +16,19 @@ import (
 // choose a target workspace per request. KeyHash is used for authentication
 // lookup; APIKey is stored encrypted when SYSTEM_AES_KEY is set.
 type TenantAPIKey struct {
-	ID               uint64          `json:"id" gorm:"primaryKey;autoIncrement"`
-	TenantID         *uint64         `json:"tenant_id,omitempty" gorm:"index"`
-	ScopeType        APIKeyScopeType `json:"scope_type" gorm:"type:varchar(16);not null;default:tenant;index"`
-	Name             string          `json:"name" gorm:"type:varchar(128);not null"`
-	KeyHash          string          `json:"-" gorm:"type:varchar(64);not null;uniqueIndex"`
-	APIKey           string          `json:"api_key" gorm:"column:api_key;type:text;not null;default:''"`
-	FullAccess       bool            `json:"full_access" gorm:"not null;default:false"`
-	KnowledgeBaseIDs StringArray     `json:"knowledge_base_ids" gorm:"type:jsonb;not null;default:'[]'"`
+	ID        uint64          `json:"id" gorm:"primaryKey;autoIncrement"`
+	TenantID  *uint64         `json:"tenant_id,omitempty" gorm:"index"`
+	ScopeType APIKeyScopeType `json:"scope_type" gorm:"type:varchar(16);not null;default:tenant;index"`
+	Name      string          `json:"name" gorm:"type:varchar(128);not null"`
+	// OwnerUserID is the logged-in creator of a tenant API key. A non-empty
+	// value makes the key act as that user for department visibility and
+	// personal long-term memory while keeping the explicit API-key capability
+	// and knowledge-base allow-list guard intact.
+	OwnerUserID      string      `json:"owner_user_id,omitempty" gorm:"type:varchar(64);not null;default:''"`
+	KeyHash          string      `json:"-" gorm:"type:varchar(64);not null;uniqueIndex"`
+	APIKey           string      `json:"api_key" gorm:"column:api_key;type:text;not null;default:''"`
+	FullAccess       bool        `json:"full_access" gorm:"not null;default:false"`
+	KnowledgeBaseIDs StringArray `json:"knowledge_base_ids" gorm:"type:jsonb;not null;default:'[]'"`
 	// Capabilities are bounded grants for non-full-access keys. Each
 	// capability maps to an integration persona (retrieval, chat, ingest,
 	// tenant infrastructure management, and history access). KB scoping

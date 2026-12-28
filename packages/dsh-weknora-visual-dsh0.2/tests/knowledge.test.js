@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatCompletedTurnForArchive, latestCompletedTurn } from '../knowledge.js';
+import { currentTurnNumber, formatCompletedTurnForArchive, latestCompletedTurn } from '../knowledge.js';
 
 function makeSession(events) {
   return {
@@ -25,6 +25,7 @@ test('formats a completed turn from user and model text only', () => {
   ];
   const session = makeSession(events);
   assert.equal(latestCompletedTurn(session), 1);
+  assert.equal(currentTurnNumber(session), 2);
   const note = formatCompletedTurnForArchive(session, 1);
   assert.ok(note);
   assert.match(note.title, /^StarMemory 对话沉淀 · .* · sess-123 · 第1轮$/u);

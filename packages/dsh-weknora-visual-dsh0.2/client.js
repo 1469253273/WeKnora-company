@@ -64,14 +64,16 @@ window.__ModuleLoader__.load({
         fieldWebSearch: 'Enable Web Search by default (requires server support)',
         fieldAllowWrite: 'Allow writing to knowledge base (Read-only protection)',
         fieldAllowWriteHint: 'Disabled by default to prevent accidental writes. Enable to unlock /weknora-save, weknora_save_note, and weknora_import_url.',
-        setSecCapture: 'Knowledge Precipitation', setSecCaptureDesc: 'Automatically retain completed conversations in a StarMemory knowledge base — no dsh-mnemon install needed.',
+        setSecCapture: 'Knowledge Precipitation', setSecCaptureDesc: 'Queue completed turns as review candidates, then publish approved ones to a StarMemory knowledge base — no dsh-mnemon install needed.',
         fieldAutoArchive: 'Auto-archive completed conversations',
-        fieldAutoArchiveHint: 'After each completed turn, save the user and assistant text as a StarMemory KB note. Requires “Allow writing to knowledge base” to be enabled.',
+        fieldAutoArchiveHint: 'After each completed turn, put the user and assistant text in the pending knowledge-candidate inbox. It becomes a KB note only after approval. Requires “Allow writing to knowledge base”.',
         fieldAutoArchiveKb: 'Archive target knowledge base',
         fieldAutoArchiveKbPlaceholder: 'Knowledge base ID (use Test Connection to fetch IDs)',
         fieldAutoArchiveKbHint: 'Required for auto-archive. You can also copy an ID from the knowledge-base list below after Test Connection.',
         fieldAdvanced: 'Advanced & Timeout Settings',
         fieldSearchCount: 'Default /weknora-search results',
+        fieldSearchMode: 'Retrieval budget mode', fieldSearchModeHint: 'Fast: one weknora_search per turn and no chunk reads. Standard: one search plus one read_chunks page (max 8 chunks). Deep: unrestricted.',
+        searchModeFast: 'Fast (default)', searchModeStandard: 'Standard', searchModeDeep: 'Deep',
         fieldReqTimeout: 'Request timeout (ms)', fieldChatTimeout: 'Chat total timeout (ms)', fieldIdleTimeout: 'Stream idle timeout (ms)',
         fieldStorageOrigins: 'Allowed external image HTTPS origins (comma-separated)',
         btnSave: 'Save Settings', btnSaving: 'Saving…', btnTest: 'Test Connection & Load Bases', btnTesting: 'Testing…',
@@ -123,6 +125,27 @@ window.__ModuleLoader__.load({
         wbNoticePlaceholder: 'e.g. Please do not upload confidential files. Leave empty to hide.',
         saveToKb: 'Save to StarMemory', savingToKb: 'Saving…', savedToKb: 'Saved to', saveKbSelect: 'Target Base', saveTitleLabel: 'Note Title', saveConfirm: 'Save Note',
         saveAnswerHint: 'Save this assistant answer as a Markdown note in a StarMemory knowledge base.', saveAnswerDefaultTitle: 'Chat answer',
+        feedbackAction: 'Knowledge feedback', feedbackSubmittedShort: 'Feedback sent',
+        feedbackHint: 'Tell StarMemory what was missing or wrong. This creates a knowledge-gap item for review; it does not change this answer.',
+        feedbackReasonLabel: 'What was wrong?', feedbackReasonNoResult: 'Nothing relevant was found',
+        feedbackReasonInaccurate: 'The answer was inaccurate', feedbackReasonOutdated: 'The information is outdated',
+        feedbackReasonIncomplete: 'The answer was incomplete', feedbackReasonPermission: 'The information exists but I cannot see it',
+        feedbackReasonOther: 'Other', feedbackCommentLabel: 'Additional details (optional)',
+        feedbackCommentPlaceholder: 'Which document should exist, or what is wrong?',
+        feedbackSubmit: 'Submit feedback', feedbackSubmitting: 'Submitting…', feedbackFailed: 'Could not submit feedback',
+        feedbackInboxTitle: 'Knowledge feedback', feedbackInboxDesc: 'Reader feedback from DSH answers. Use it to find and fix knowledge gaps.',
+        feedbackInboxEmpty: 'No open feedback', feedbackInboxLoading: 'Loading knowledge feedback…',
+        feedbackInboxError: 'Could not load knowledge feedback', feedbackInboxResolve: 'Mark resolved',
+        feedbackInboxDismiss: 'Dismiss', feedbackInboxAnswer: 'Answer', feedbackInboxUpdated: 'Feedback updated',
+        feedbackInboxAnswerUnavailable: 'No answer text was attached',
+        feedbackPromote: 'Create candidate', feedbackPromoteNoKb: 'Set a target knowledge base in Knowledge Precipitation first',
+        feedbackPromoteFailed: 'Could not create the review candidate',
+        candidateInboxTitle: 'Knowledge candidates', candidateInboxDesc: 'Pending notes from auto capture or feedback. A candidate becomes searchable only after approval.',
+        candidateInboxEmpty: 'No pending candidates', candidateInboxLoading: 'Loading knowledge candidates…',
+        candidateInboxError: 'Could not load knowledge candidates', candidateInboxApprove: 'Approve and publish',
+        candidateInboxReject: 'Reject', candidateInboxNeedWrite: 'Turn on “Allow writing to knowledge base” first',
+        candidateInboxNoTarget: 'This candidate has no target knowledge base',
+        candidateInboxApproveFailed: 'Could not approve the candidate',
         chunksToolTitle: 'StarMemory Document Chunks', wikiToolTitle: 'StarMemory Wiki', graphToolTitle: 'StarMemory Knowledge Graph',
         chunksCount: 'chunks', outLinksLabel: 'Links', inLinksLabel: 'Backlinks',
         pendingChunks: 'Reading StarMemory document chunks…', pendingWiki: 'Reading StarMemory Wiki page…', pendingGraph: 'Querying StarMemory knowledge graph…',
@@ -181,14 +204,16 @@ window.__ModuleLoader__.load({
         fieldWebSearch: '默认开启联网搜索（需 StarMemory 服务端支持）',
         fieldAllowWrite: '允许写入知识库（只读保护开关）',
         fieldAllowWriteHint: '默认关闭以防误写知识库；开启后才允许使用 /weknora-save 以及 weknora_save_note / weknora_import_url 工具。',
-        setSecCapture: '知识沉淀', setSecCaptureDesc: '每轮对话结束后自动把正文沉淀到 StarMemory 知识库，不再需要额外安装 dsh-mnemon。',
+        setSecCapture: '知识沉淀', setSecCaptureDesc: '每轮结束后生成待审核的知识候选，通过后写入 StarMemory 知识库；不再需要额外安装 dsh-mnemon。',
         fieldAutoArchive: '自动沉淀已完成的对话',
-        fieldAutoArchiveHint: '每轮结束后把用户和助手的正文保存为一条 StarMemory 知识库笔记；需要同时开启「允许写入知识库」。',
+        fieldAutoArchiveHint: '每轮结束后把用户和助手正文放入待审核的沉淀候选箱；审核通过后才会写入 StarMemory 知识库。需要同时开启「允许写入知识库」。',
         fieldAutoArchiveKb: '沉淀目标知识库',
         fieldAutoArchiveKbPlaceholder: '知识库 ID（先点测试连接可拉取列表）',
         fieldAutoArchiveKbHint: '自动沉淀必须填写；可以先点「测试连接并拉取知识库」，再复制下方列表中的知识库 ID。',
         fieldAdvanced: '高级与超时设置',
         fieldSearchCount: '/weknora-search 默认返回条数',
+        fieldSearchMode: '检索预算模式', fieldSearchModeHint: '快搜：每轮最多 1 次搜索，不读取整篇分块。标准：1 次搜索 + 1 页分块读取（最多 8 个 chunk）。深度：不限制。',
+        searchModeFast: '快搜（默认）', searchModeStandard: '标准', searchModeDeep: '深度',
         fieldReqTimeout: '普通请求超时（毫秒）', fieldChatTimeout: '问答总超时（毫秒）', fieldIdleTimeout: '流空闲超时（毫秒）',
         fieldStorageOrigins: '外部公开图片 HTTPS 源（逗号分隔，可选）',
         btnSave: '保存设置', btnSaving: '保存中…', btnTest: '测试连接并拉取知识库', btnTesting: '测试中…',
@@ -240,6 +265,26 @@ window.__ModuleLoader__.load({
         wbNoticePlaceholder: '例如：请勿上传涉密文档，每周五晚例行维护；留空则不显示',
         saveToKb: '存入 StarMemory 知识库', savingToKb: '正在存入…', savedToKb: '已存入', saveKbSelect: '目标知识库', saveTitleLabel: '笔记标题', saveConfirm: '确认入库',
         saveAnswerHint: '把这条助手回答保存为 StarMemory 知识库中的 Markdown 笔记。', saveAnswerDefaultTitle: '对话回答',
+        feedbackAction: '知识反馈', feedbackSubmittedShort: '已反馈',
+        feedbackHint: '告诉 StarMemory 哪里没有找到或答得不对。它会进入知识缺口处理，不会改变当前回答。',
+        feedbackReasonLabel: '问题类型', feedbackReasonNoResult: '没有找到相关内容',
+        feedbackReasonInaccurate: '回答不准确', feedbackReasonOutdated: '内容已过期',
+        feedbackReasonIncomplete: '回答不完整', feedbackReasonPermission: '有资料但我看不到',
+        feedbackReasonOther: '其他', feedbackCommentLabel: '补充说明（可选）',
+        feedbackCommentPlaceholder: '比如：应该存在哪份文档，或者哪里有问题…',
+        feedbackSubmit: '提交反馈', feedbackSubmitting: '正在提交…', feedbackFailed: '反馈提交失败',
+        feedbackInboxTitle: '知识反馈', feedbackInboxDesc: '来自 DSH 回答的反馈，用来发现和补齐知识缺口。',
+        feedbackInboxEmpty: '暂无待处理的反馈', feedbackInboxLoading: '正在读取知识反馈…',
+        feedbackInboxError: '读取知识反馈失败', feedbackInboxResolve: '标为已处理',
+        feedbackInboxDismiss: '忽略', feedbackInboxAnswer: '回答', feedbackInboxUpdated: '反馈状态已更新',
+        feedbackInboxAnswerUnavailable: '没有附带回答正文',
+        feedbackPromote: '转为知识候选', feedbackPromoteNoKb: '请先在「知识沉淀」里设置沉淀目标知识库',
+        feedbackPromoteFailed: '转为知识候选失败',
+        candidateInboxTitle: '沉淀候选', candidateInboxDesc: '待审核的自动沉淀与反馈转化内容；通过后才会进入知识库并参与检索。',
+        candidateInboxEmpty: '暂无待审核的沉淀候选', candidateInboxLoading: '正在读取沉淀候选…',
+        candidateInboxError: '读取沉淀候选失败', candidateInboxApprove: '审核通过并入库',
+        candidateInboxReject: '拒绝', candidateInboxNeedWrite: '请先开启「允许写入知识库」',
+        candidateInboxNoTarget: '此候选没有目标知识库', candidateInboxApproveFailed: '审核通过失败',
         chunksToolTitle: 'StarMemory 文档分块', wikiToolTitle: 'StarMemory Wiki 页面', graphToolTitle: 'StarMemory 知识图谱',
         chunksCount: '个分块', outLinksLabel: '关联页面', inLinksLabel: '反向链接',
         pendingChunks: '正在读取 StarMemory 文档分块…', pendingWiki: '正在读取 StarMemory Wiki 页面…', pendingGraph: '正在检索 StarMemory 知识图谱…',
@@ -683,6 +728,12 @@ window.__ModuleLoader__.load({
         border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1); }
       .weknora-ref-link { cursor: pointer; }
       .weknora-ref-link:hover { border-color: #22c55e; color: #22c55e; }
+      .weknora-feedback-list { display: grid; gap: 10px; margin-top: 12px; }
+      .weknora-feedback-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-markdown-code-block); }
+      .weknora-feedback-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .weknora-feedback-answer { font-size: 12px; color: var(--dsw-alias-label-caption); }
+      .weknora-feedback-answer > div { margin-top: 6px; max-block-size: 240px; overflow: auto; }
     `;
 
     function inputReady(input, busy) {
@@ -1578,6 +1629,51 @@ window.__ModuleLoader__.load({
       return '';
     }
 
+    function assistantQuestionText(snapshot, messageId) {
+      const nodes = snapshot?.nodes && typeof snapshot.nodes.values === 'function'
+        ? [...snapshot.nodes.values()]
+        : [];
+      let target = null;
+      for (const node of nodes) {
+        const data = node?.data;
+        const finalNode = data?.finalNode || data?.closing?.finalNode;
+        if (!finalNode || finalNode.messageId !== messageId) continue;
+        target = {
+          seq: typeof finalNode.seq === 'number' ? finalNode.seq : (typeof node.anchorSeq === 'number' ? node.anchorSeq : -1),
+          turn: typeof data?.turn === 'number' ? data.turn : node?.location?.turn?.turn,
+        };
+        break;
+      }
+      if (!target) return '';
+      const candidates = [];
+      for (const node of nodes) {
+        if (node?.kind !== 'user' && node?.kind !== 'steering') continue;
+        const blocks = node?.data?.content;
+        const text = typeof blocks === 'string'
+          ? blocks
+          : (Array.isArray(blocks) ? blocks
+            .filter(block => block && (block.type === 'text' || block.kind === 'text') && typeof block.text === 'string')
+            .map(block => block.text).join('\n') : '');
+        if (!text.trim()) continue;
+        const seq = typeof node?.data?.seq === 'number'
+          ? node.data.seq
+          : (typeof node?.anchorSeq === 'number' ? node.anchorSeq : -1);
+        const turn = typeof node?.location?.turn?.turn === 'number'
+          ? node.location.turn.turn
+          : node?.data?.turn;
+        candidates.push({ seq, turn, text: text.trim() });
+      }
+      if (typeof target.turn === 'number') {
+        const sameTurn = candidates.filter(item => item.turn === target.turn);
+        if (sameTurn.length > 0) return sameTurn.map(item => item.text).join('\n\n');
+      }
+      const previous = candidates
+        .filter(item => item.seq >= 0 && item.seq < target.seq)
+        .sort((a, b) => a.seq - b.seq)
+        .pop();
+      return previous?.text || '';
+    }
+
     function defaultAnswerTitle(text, t) {
       const line = String(text || '').split(/\r?\n/)
         .map(value => value.replace(/^[#>*\-\d.)\s]+/u, '').trim())
@@ -1720,6 +1816,132 @@ window.__ModuleLoader__.load({
           t,
           onSaved: kbName => { setSavedTarget(kbName); setOpen(false); },
           onClose: () => setOpen(false),
+        }));
+    }
+
+    function FeedbackDialog({ t, context, sessionId, messageId, onClose, onSubmitted }) {
+      const dialogRef = useRef(null);
+      const titleId = useId();
+      const [reason, setReason] = useState('no_result');
+      const [comment, setComment] = useState('');
+      const [submitting, setSubmitting] = useState(false);
+      const [error, setError] = useState('');
+      const reasons = [
+        ['no_result', 'feedbackReasonNoResult'],
+        ['inaccurate', 'feedbackReasonInaccurate'],
+        ['outdated', 'feedbackReasonOutdated'],
+        ['incomplete', 'feedbackReasonIncomplete'],
+        ['permission', 'feedbackReasonPermission'],
+        ['other', 'feedbackReasonOther'],
+      ];
+
+      useLayoutEffect(() => {
+        const dialog = dialogRef.current;
+        if (dialog && !dialog.open) {
+          try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
+        }
+      }, []);
+
+      async function submit(event) {
+        event.preventDefault();
+        if (submitting) return;
+        setSubmitting(true);
+        setError('');
+        try {
+          const res = await fetch('api/weknora-visual/feedback', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'submit',
+              sessionId,
+              messageId,
+              query: context.query,
+              answer: context.answer,
+              rating: 'unhelpful',
+              reason,
+              comment,
+            }),
+          });
+          const data = await res.json();
+          if (!data?.ok) throw new Error(data?.error || t('feedbackFailed'));
+          onSubmitted();
+          dialogRef.current?.close();
+        } catch (err) {
+          setError(err?.message || t('feedbackFailed'));
+        } finally {
+          setSubmitting(false);
+        }
+      }
+
+      return h('dialog', {
+        className: 'weknora-dialog weknora-answer-save-dialog',
+        ref: dialogRef,
+        onClose,
+        'aria-labelledby': titleId,
+      }, h('form', { className: 'weknora-answer-save-form', onSubmit: submit },
+        h('h3', { id: titleId }, t('feedbackAction')),
+        h('p', { className: 'weknora-caption' }, t('feedbackHint')),
+        h('label', { className: 'weknora-field' },
+          h('span', { className: 'weknora-caption' }, t('feedbackReasonLabel')),
+          h('select', {
+            className: 'weknora-input',
+            value: reason,
+            disabled: submitting,
+            onChange: e => setReason(e.target.value),
+          }, reasons.map(([value, key]) => h('option', { key: value, value }, t(key))))),
+        h('label', { className: 'weknora-field' },
+          h('span', { className: 'weknora-caption' }, t('feedbackCommentLabel')),
+          h('textarea', {
+            className: 'weknora-input',
+            rows: 3,
+            value: comment,
+            disabled: submitting,
+            placeholder: t('feedbackCommentPlaceholder'),
+            onChange: e => setComment(e.target.value),
+          })),
+        error && h('p', { className: 'weknora-error', role: 'alert' }, error),
+        h('div', { className: 'weknora-actions' },
+          h('button', {
+            type: 'submit',
+            className: 'weknora-button weknora-button-primary',
+            disabled: submitting,
+          }, submitting ? t('feedbackSubmitting') : t('feedbackSubmit')),
+          h('button', {
+            type: 'button',
+            className: 'weknora-button',
+            disabled: submitting,
+            onClick: () => dialogRef.current?.close(),
+          }, t('wbCancel')))));
+    }
+
+    function FeedbackAction(props) {
+      const { t, messageId } = props;
+      const answer = typeof props.useChat === 'function'
+        ? props.useChat(snapshot => assistantMessageText(snapshot, messageId))
+        : '';
+      const query = typeof props.useChat === 'function'
+        ? props.useChat(snapshot => assistantQuestionText(snapshot, messageId))
+        : '';
+      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
+      const [open, setOpen] = useState(false);
+      const [submitted, setSubmitted] = useState(false);
+      return h(Fragment, null,
+        h('button', {
+          type: 'button',
+          className: 'weknora-button weknora-button-sm weknora-answer-feedback',
+          title: t('feedbackAction'),
+          'aria-label': t('feedbackAction'),
+          disabled: !answer || submitted,
+          onClick: () => setOpen(true),
+        }, submitted ? t('feedbackSubmittedShort') : t('feedbackAction')),
+        open && answer && h(FeedbackDialog, {
+          t,
+          context: { answer, query },
+          sessionId,
+          messageId,
+          onClose: () => setOpen(false),
+          onSubmitted: () => { setSubmitted(true); setOpen(false); },
         }));
     }
 
@@ -2194,6 +2416,259 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function feedbackReasonLabel(reason, t) {
+      const map = {
+        no_result: 'feedbackReasonNoResult',
+        inaccurate: 'feedbackReasonInaccurate',
+        outdated: 'feedbackReasonOutdated',
+        incomplete: 'feedbackReasonIncomplete',
+        permission: 'feedbackReasonPermission',
+        other: 'feedbackReasonOther',
+      };
+      return map[reason] ? t(map[reason]) : (reason || t('feedbackReasonOther'));
+    }
+
+    function FeedbackInbox({ t, defaultKbId }) {
+      const [items, setItems] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState('');
+      const [updatingId, setUpdatingId] = useState(0);
+      const [counts, setCounts] = useState({});
+
+      async function readFeedback() {
+        const res = await fetch('api/weknora-visual/feedback?status=open&limit=20', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (!data?.ok) throw new Error(data?.error || t('feedbackInboxError'));
+        return data;
+      }
+
+      useEffect(() => {
+        let alive = true;
+        readFeedback()
+          .then(data => {
+            if (!alive) return;
+            setItems(Array.isArray(data.items) ? data.items : []);
+            setCounts(data.counts && typeof data.counts === 'object' ? data.counts : {});
+          })
+          .catch(err => { if (alive) setError(err?.message || t('feedbackInboxError')); })
+          .finally(() => { if (alive) setLoading(false); });
+        return () => { alive = false; };
+      }, []);
+
+      async function markFeedback(id, status) {
+        if (!id || updatingId) return;
+        setUpdatingId(id);
+        setError('');
+        try {
+          const res = await fetch('api/weknora-visual/feedback', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'update', id, status }),
+          });
+          const data = await res.json();
+          if (!data?.ok) throw new Error(data?.error || t('feedbackInboxError'));
+          const next = await readFeedback();
+          setItems(Array.isArray(next.items) ? next.items : []);
+          setCounts(next.counts && typeof next.counts === 'object' ? next.counts : {});
+        } catch (err) {
+          setError(err?.message || t('feedbackInboxError'));
+        } finally {
+          setUpdatingId(0);
+        }
+      }
+
+      async function promoteFeedback(item) {
+        if (!defaultKbId) {
+          setError(t('feedbackPromoteNoKb'));
+          return;
+        }
+        if (!item?.id || updatingId) return;
+        setUpdatingId(item.id);
+        setError('');
+        try {
+          const question = String(item.query || '').trim();
+          const title = (question.split(/\r?\n/)[0] || '知识反馈').slice(0, 60);
+          const content = [
+            '# StarMemory 知识反馈',
+            '',
+            `- 反馈编号：${item.id}`,
+            `- 问题类型：${feedbackReasonLabel(item.reason, t)}`,
+            item.comment ? `- 补充说明：${item.comment}` : '',
+            '',
+            '## 问题',
+            '',
+            question || '（未附带问题文本）',
+            '',
+            '## 当时的回答',
+            '',
+            item.answer || '（未附带回答文本）',
+            '',
+          ].filter((line, index, lines) => line !== '' || (index > 0 && lines[index - 1] !== '')).join('\n');
+          const res = await fetch('api/weknora-visual/candidate', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'submit',
+              sourceType: 'feedback',
+              sourceSessionId: item.session_id || '',
+              sourceMessageId: item.message_id || '',
+              feedbackId: item.id,
+              title,
+              content,
+              targetKnowledgeBaseId: defaultKbId,
+            }),
+          });
+          const data = await res.json();
+          if (!data?.ok) throw new Error(data?.error || t('feedbackPromoteFailed'));
+          await fetch('api/weknora-visual/feedback', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update',
+              id: item.id,
+              status: 'resolved',
+              resolution_note: '已转为知识沉淀候选',
+            }),
+          });
+          const next = await readFeedback();
+          setItems(Array.isArray(next.items) ? next.items : []);
+          setCounts(next.counts && typeof next.counts === 'object' ? next.counts : {});
+        } catch (err) {
+          setError(err?.message || t('feedbackPromoteFailed'));
+        } finally {
+          setUpdatingId(0);
+        }
+      }
+
+      return h('section', { className: 'weknora-set-card' },
+        h('div', { className: 'weknora-set-card-head' },
+          h('h3', { className: 'weknora-set-card-title' }, t('feedbackInboxTitle')),
+          h('span', { className: 'weknora-caption' }, t('feedbackInboxDesc')),
+        ),
+        loading && h('p', { className: 'weknora-caption', role: 'status' }, t('feedbackInboxLoading')),
+        error && h('p', { className: 'weknora-error', role: 'alert' }, error),
+        !loading && !error && items.length === 0 && h('p', { className: 'weknora-caption' }, t('feedbackInboxEmpty')),
+        items.length > 0 && h('div', { className: 'weknora-feedback-list' },
+          items.map(item => h('article', { key: item.id, className: 'weknora-feedback-item' },
+            h('div', { className: 'weknora-feedback-head' },
+              h('strong', null, item.query || t('feedbackInboxAnswerUnavailable')),
+              h('span', { className: 'weknora-badge' }, feedbackReasonLabel(item.reason, t)),
+            ),
+            item.comment && h('p', { className: 'weknora-caption' }, item.comment),
+            item.answer && h('details', { className: 'weknora-feedback-answer' },
+              h('summary', null, t('feedbackInboxAnswer')),
+              h('div', { style: { whiteSpace: 'pre-wrap' } }, String(item.answer).slice(0, 4000)),
+            ),
+            h('div', { className: 'weknora-actions' },
+              h('button', {
+                type: 'button',
+                className: 'weknora-button weknora-button-sm',
+                disabled: Boolean(updatingId) || !defaultKbId,
+                title: defaultKbId ? '' : t('feedbackPromoteNoKb'),
+                onClick: () => promoteFeedback(item),
+              }, t('feedbackPromote')),
+              h('button', {
+                type: 'button',
+                className: 'weknora-button weknora-button-sm',
+                disabled: Boolean(updatingId),
+                onClick: () => markFeedback(item.id, 'resolved'),
+              }, updatingId === item.id ? t('feedbackSubmitting') : t('feedbackInboxResolve')),
+              h('button', {
+                type: 'button',
+                className: 'weknora-button weknora-button-sm',
+                disabled: Boolean(updatingId),
+                onClick: () => markFeedback(item.id, 'dismissed'),
+              }, t('feedbackInboxDismiss')),
+            ),
+          ))),
+      );
+    }
+
+    function CandidateInbox({ t, allowWrite }) {
+      const [items, setItems] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState('');
+      const [updatingId, setUpdatingId] = useState(0);
+
+      async function readCandidates() {
+        const res = await fetch('api/weknora-visual/candidate?status=pending&limit=20', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (!data?.ok) throw new Error(data?.error || t('candidateInboxError'));
+        return data;
+      }
+
+      useEffect(() => {
+        let alive = true;
+        readCandidates()
+          .then(data => { if (alive) setItems(Array.isArray(data.items) ? data.items : []); })
+          .catch(err => { if (alive) setError(err?.message || t('candidateInboxError')); })
+          .finally(() => { if (alive) setLoading(false); });
+        return () => { alive = false; };
+      }, []);
+
+      async function act(id, action) {
+        if (!id || updatingId) return;
+        setUpdatingId(id);
+        setError('');
+        try {
+          const res = await fetch('api/weknora-visual/candidate', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, id }),
+          });
+          const data = await res.json();
+          if (!data?.ok) throw new Error(data?.error || t('candidateInboxApproveFailed'));
+          const next = await readCandidates();
+          setItems(Array.isArray(next.items) ? next.items : []);
+        } catch (err) {
+          setError(err?.message || t('candidateInboxApproveFailed'));
+        } finally {
+          setUpdatingId(0);
+        }
+      }
+
+      return h('section', { className: 'weknora-set-card' },
+        h('div', { className: 'weknora-set-card-head' },
+          h('h3', { className: 'weknora-set-card-title' }, t('candidateInboxTitle')),
+          h('span', { className: 'weknora-caption' }, t('candidateInboxDesc')),
+        ),
+        !allowWrite && h('p', { className: 'weknora-caption' }, t('candidateInboxNeedWrite')),
+        loading && h('p', { className: 'weknora-caption', role: 'status' }, t('candidateInboxLoading')),
+        error && h('p', { className: 'weknora-error', role: 'alert' }, error),
+        !loading && !error && items.length === 0 && h('p', { className: 'weknora-caption' }, t('candidateInboxEmpty')),
+        items.length > 0 && h('div', { className: 'weknora-feedback-list' },
+          items.map(item => h('article', { key: item.id, className: 'weknora-feedback-item' },
+            h('div', { className: 'weknora-feedback-head' },
+              h('strong', null, item.title || t('candidateInboxTitle')),
+              h('span', { className: 'weknora-badge' }, item.target_knowledge_base_id || t('candidateInboxNoTarget')),
+            ),
+            h('details', { className: 'weknora-feedback-answer' },
+              h('summary', null, t('candidateInboxContent')),
+              h('div', { style: { whiteSpace: 'pre-wrap' } }, String(item.content || '').slice(0, 8000)),
+            ),
+            h('div', { className: 'weknora-actions' },
+              h('button', {
+                type: 'button',
+                className: 'weknora-button weknora-button-sm weknora-button-primary',
+                disabled: Boolean(updatingId) || !allowWrite || !item.target_knowledge_base_id,
+                title: !allowWrite ? t('candidateInboxNeedWrite') : (!item.target_knowledge_base_id ? t('candidateInboxNoTarget') : ''),
+                onClick: () => act(item.id, 'approve'),
+              }, updatingId === item.id ? t('feedbackSubmitting') : t('candidateInboxApprove')),
+              h('button', {
+                type: 'button',
+                className: 'weknora-button weknora-button-sm',
+                disabled: Boolean(updatingId),
+                onClick: () => act(item.id, 'reject'),
+              }, updatingId === item.id ? t('feedbackSubmitting') : t('candidateInboxReject')),
+            ),
+          ))),
+      );
+    }
+
     function SettingsSection({ t }) {
       const [loading, setLoading] = useState(true);
       const [saving, setSaving] = useState(false);
@@ -2206,6 +2681,7 @@ window.__ModuleLoader__.load({
       const [kbIdsText, setKbIdsText] = useState('');
       const [storageOriginsText, setStorageOriginsText] = useState('');
       const [defaultSearchCount, setDefaultSearchCount] = useState(6);
+      const [searchMode, setSearchMode] = useState('fast');
       const [defaultChatMode, setDefaultChatMode] = useState('knowledge');
       const [defaultAgentId, setDefaultAgentId] = useState('');
       const [webSearchEnabled, setWebSearchEnabled] = useState(false);
@@ -2233,6 +2709,7 @@ window.__ModuleLoader__.load({
         setKbIdsText(Array.isArray(s.knowledgeBaseIds) ? s.knowledgeBaseIds.join(', ') : '');
         setStorageOriginsText(Array.isArray(s.storageOrigins) ? s.storageOrigins.join(', ') : '');
         if (typeof s.defaultSearchCount === 'number') setDefaultSearchCount(s.defaultSearchCount);
+        setSearchMode(s.searchMode === 'standard' || s.searchMode === 'deep' ? s.searchMode : 'fast');
         setDefaultChatMode(s.defaultChatMode === 'agent' ? 'agent' : 'knowledge');
         setDefaultAgentId(s.defaultAgentId || '');
         setWebSearchEnabled(Boolean(s.webSearchEnabled));
@@ -2284,6 +2761,7 @@ window.__ModuleLoader__.load({
             knowledgeBaseIds: kbIdsText.split(',').map(s => s.trim()).filter(Boolean),
             storageOrigins: storageOriginsText.split(',').map(s => s.trim()).filter(Boolean),
             defaultSearchCount: Number.parseInt(String(defaultSearchCount), 10) || 6,
+            searchMode,
             defaultChatMode,
             defaultAgentId: defaultAgentId.trim(),
             webSearchEnabled,
@@ -2547,6 +3025,9 @@ window.__ModuleLoader__.load({
           ),
         ),
 
+        h(FeedbackInbox, { t, defaultKbId: autoArchiveKnowledgeBaseId }),
+        h(CandidateInbox, { t, allowWrite }),
+
         h('section', { className: 'weknora-set-card' },
           h('div', { className: 'weknora-set-card-head' },
             h('h3', { className: 'weknora-set-card-title' }, t('setSecWorkbench')),
@@ -2606,6 +3087,18 @@ window.__ModuleLoader__.load({
                 h('label', null, t('fieldIdleTimeout')),
                 h('input', { className: 'weknora-input', type: 'number', min: 5000, max: 300000, value: streamIdleTimeoutMs, onChange: e => setStreamIdleTimeoutMs(e.target.value) }),
               ),
+            ),
+            h('div', { className: 'weknora-field' },
+              h('label', null, t('fieldSearchMode')),
+              h('select', {
+                className: 'weknora-input',
+                value: searchMode,
+                onChange: e => setSearchMode(e.target.value === 'standard' || e.target.value === 'deep' ? e.target.value : 'fast'),
+              },
+              h('option', { value: 'fast' }, t('searchModeFast')),
+              h('option', { value: 'standard' }, t('searchModeStandard')),
+              h('option', { value: 'deep' }, t('searchModeDeep'))),
+              h('span', { className: 'weknora-caption' }, t('fieldSearchModeHint')),
             ),
             h('div', { className: 'weknora-field' },
               h('label', null, t('fieldStorageOrigins')),
@@ -4792,6 +5285,9 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
           name: 'conversation.chat.assistant-actions', id: 'starmemory-save-answer', order: 20, locale,
         }, SaveAnswerAction));
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          name: 'conversation.chat.assistant-actions', id: 'starmemory-answer-feedback', order: 21, locale,
+        }, FeedbackAction));
         ctx.slots.inject('conversation.chat.commandview', () => ctx.slots.register({
           name: 'conversation.chat.commandview', key: 'weknora-search', locale,
         }, SearchCard));

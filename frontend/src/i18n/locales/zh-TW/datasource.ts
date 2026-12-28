@@ -361,6 +361,8 @@ export default {
       createApiKeyDialogDesc: '選擇該 API Key 可用的能力和知識庫範圍。',
       noApiKeys: '暫無 API Key',
       apiKeyName: '名稱',
+      apiKeyOwner: '歸屬帳號',
+      apiKeyOwnerLegacy: '舊版共享身分',
       apiKeyValue: 'API Key',
       apiKeyNamePlaceholder: '例如：MCP 唯讀存取',
       apiKeyNameRequired: '請輸入 API Key 名稱',

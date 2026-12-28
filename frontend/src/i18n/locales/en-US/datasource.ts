@@ -878,6 +878,8 @@ export default {
       createApiKeyDialogDesc: 'Choose capabilities and the knowledge-base scope this key may use.',
       noApiKeys: 'No API keys',
       apiKeyName: 'Name',
+      apiKeyOwner: 'Owner account',
+      apiKeyOwnerLegacy: 'Legacy shared identity',
       apiKeyValue: 'API Key',
       apiKeyNamePlaceholder: 'Example: MCP read-only access',
       apiKeyNameRequired: 'Enter an API key name',

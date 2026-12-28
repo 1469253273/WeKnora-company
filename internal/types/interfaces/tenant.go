@@ -75,6 +75,7 @@ type TenantAPIKeyCreateRequest struct {
 	TenantID         uint64
 	ScopeType        types.APIKeyScopeType
 	Name             string
+	OwnerUserID      string
 	FullAccess       bool
 	KnowledgeBaseIDs []string
 	Capabilities     []string

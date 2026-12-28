@@ -97,6 +97,8 @@ export interface TenantAPIKey {
   id: number
   scope_type?: 'tenant' | 'platform'
   name: string
+  /** The logged-in creator; empty means a legacy workspace-identity key. */
+  owner_user_id?: string
   api_key: string
   full_access: boolean
   knowledge_base_ids: string[] | null

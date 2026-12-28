@@ -91,6 +91,8 @@ test('registers unique command definitionIds, all routes/tools, and persists set
   apply(ctx, parsedConfig);
 
   assert.deepEqual([...registeredRoutes.keys()].sort(), [
+    '/api/weknora-visual/candidate',
+    '/api/weknora-visual/feedback',
     '/api/weknora-visual/image',
     '/api/weknora-visual/mode',
     '/api/weknora-visual/settings',

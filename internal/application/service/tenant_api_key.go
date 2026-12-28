@@ -49,6 +49,10 @@ func (s *tenantAPIKeyService) CreateAPIKey(
 	if name == "" {
 		return nil, errors.New("name is required")
 	}
+	ownerUserID := strings.TrimSpace(req.OwnerUserID)
+	if len(ownerUserID) > 64 {
+		return nil, errors.New("owner_user_id is too long")
+	}
 	token, err := generateTenantAPIKeyToken()
 	if err != nil {
 		return nil, err
@@ -66,6 +70,7 @@ func (s *tenantAPIKeyService) CreateAPIKey(
 		TenantID:         tenantID,
 		ScopeType:        scopeType,
 		Name:             name,
+		OwnerUserID:      ownerUserID,
 		KeyHash:          hashTenantAPIKey(token),
 		APIKey:           token,
 		FullAccess:       req.FullAccess,

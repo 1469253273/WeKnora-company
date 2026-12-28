@@ -37,6 +37,7 @@ X-API-Key: <api_key>
 ```
 
 - 空间级（workspace）key：在 `POST /api/v1/tenants/:id/api-keys` 创建，绑定到单一空间；携带 `X-Tenant-ID` 指向其它空间会得到 403。
+- 由登录用户创建的 tenant key 会在响应中带 `owner_user_id`；该 Key 的部门可见性与个人长期记忆按这个用户账号计算，`capabilities` 和 `knowledge_base_ids` 仍单独限制 API 授权。旧 Key 没有该字段时沿用原租户级机器身份。
 - 平台级（platform）key：在 `POST /api/v1/system/admin/api-keys` 创建，必须携带 `X-Tenant-ID` 选择目标空间（`/system/admin/*`、`/tenants/all|search`、`POST /tenants` 除外），否则返回 409 `TENANT_REQUIRED`。
 - 授权模型（`internal/middleware/api_key_gate.go`，默认拒绝）：每个 `/api/v1` 路由必须显式声明 API key 策略，未声明的路由对任何 key 一律 403。
   - `full_access` key：空间内全权（等效 Owner 的机器形态）。

@@ -175,7 +175,7 @@ func Auth(
 				c.Abort()
 				return
 			}
-			if authenticateAPIKeyRequest(c, tenantService, userService, apiKeyService, apiKey) {
+			if authenticateAPIKeyRequest(c, tenantService, userService, memberService, apiKeyService, apiKey) {
 				c.Next()
 			}
 			return
@@ -412,6 +412,7 @@ func authenticateAPIKeyRequest(
 	c *gin.Context,
 	tenantService interfaces.TenantService,
 	userService interfaces.UserService,
+	memberService interfaces.TenantMemberService,
 	apiKeyService interfaces.TenantAPIKeyService,
 	apiKey string,
 ) bool {
@@ -444,7 +445,7 @@ func authenticateAPIKeyRequest(
 				c.Abort()
 				return false
 			}
-			attachAPIKeyAuthContext(c, tenantService, userService, targetTenantID, key)
+			attachAPIKeyAuthContext(c, tenantService, userService, memberService, targetTenantID, key)
 		}
 	} else {
 		tenantID := key.TenantIDValue()
@@ -468,7 +469,7 @@ func authenticateAPIKeyRequest(
 				return false
 			}
 		}
-		attachAPIKeyAuthContext(c, tenantService, userService, tenantID, key)
+		attachAPIKeyAuthContext(c, tenantService, userService, memberService, tenantID, key)
 	}
 	if c.IsAborted() {
 		return false
@@ -531,6 +532,7 @@ func attachAPIKeyAuthContext(
 	c *gin.Context,
 	tenantService interfaces.TenantService,
 	userService interfaces.UserService,
+	memberService interfaces.TenantMemberService,
 	tenantID uint64,
 	key *types.TenantAPIKey,
 ) {
@@ -553,17 +555,40 @@ func attachAPIKeyAuthContext(
 		user.TenantID = tenantID
 		authSource = types.AuthSourceAPIPlatformKey
 	} else {
-		user, err = userService.GetUserByTenantID(c.Request.Context(), tenantID)
-		if err != nil || user == nil {
-			user = &types.User{
-				ID:       fmt.Sprintf("system-%d", tenantID),
-				Username: fmt.Sprintf("system-%d", tenantID),
-				Email:    fmt.Sprintf("system-%d@api-key.local", tenantID),
-				TenantID: tenantID,
-				IsActive: true,
+		ownerUserID := strings.TrimSpace(key.OwnerUserID)
+		if ownerUserID != "" {
+			// A key created by a logged-in user belongs to that user. Use the
+			// same identity for department visibility and long-term memory as
+			// the browser login, but keep APIKeyScope as the authorization
+			// authority (capabilities + KB allow-list remain in force).
+			owner, ownerErr := userService.GetUserByID(c.Request.Context(), ownerUserID)
+			if ownerErr != nil || owner == nil || !owner.IsActive {
+				c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: API key owner is not an active workspace member"})
+				c.Abort()
+				return
 			}
-			logger.Infof(c.Request.Context(),
-				"No user found for tenant %d via API key, using synthetic system user %s", tenantID, user.ID)
+			if memberService != nil {
+				member, memberErr := memberService.GetMembership(c.Request.Context(), ownerUserID, tenantID)
+				if memberErr != nil || member == nil || member.Status != types.TenantMemberStatusActive {
+					c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: API key owner is not an active workspace member"})
+					c.Abort()
+					return
+				}
+			}
+			user = owner
+		} else {
+			user, err = userService.GetUserByTenantID(c.Request.Context(), tenantID)
+			if err != nil || user == nil {
+				user = &types.User{
+					ID:       fmt.Sprintf("system-%d", tenantID),
+					Username: fmt.Sprintf("system-%d", tenantID),
+					Email:    fmt.Sprintf("system-%d@api-key.local", tenantID),
+					TenantID: tenantID,
+					IsActive: true,
+				}
+				logger.Infof(c.Request.Context(),
+					"No user found for tenant %d via API key, using synthetic system user %s", tenantID, user.ID)
+			}
 		}
 
 		var principalErr error
@@ -572,6 +597,13 @@ func attachAPIKeyAuthContext(
 			c.JSON(http.StatusUnauthorized, gin.H{"error": apiPrincipalAuthErrorMessage(principalErr)})
 			c.Abort()
 			return
+		}
+		if principal.Type == types.PrincipalAPITenant && ownerUserID != "" && user != nil && user.ID == ownerUserID {
+			// Memory scoping and session ownership use Principal.StorageID().
+			// The legacy tenant principal would collapse every key into one
+			// memory subject, so use the key owner's human identity when no
+			// explicit external-user Principal was configured.
+			principal = types.Principal{Type: types.PrincipalWebUser, ID: user.ID}
 		}
 	}
 

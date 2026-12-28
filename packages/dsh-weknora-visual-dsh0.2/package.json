@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-weknora-visual",
-  "version": "0.6.3-dsh0.2",
+  "version": "0.7.0-dsh0.2",
   "private": true,
   "description": "StarMemory knowledge base answers with inline images in DeepSeek Harness",
   "type": "module",
