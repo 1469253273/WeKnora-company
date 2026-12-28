@@ -2,8 +2,8 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-16a34a?style=flat-square)](https://github.com/pc439527/dsh-weknora-visual)
 [![StarMemory API](https://img.shields.io/badge/WeKnora-API%20v1-3b82f6?style=flat-square)](https://github.com/Tencent/WeKnora)
-[![Version](https://img.shields.io/badge/version-0.6.2--dsh0.2-22c55e?style=flat-square)](#)
-[![Tests](https://img.shields.io/badge/tests-36%20passed-22c55e?style=flat-square)](#开发与测试)
+[![Version](https://img.shields.io/badge/version-0.6.3--dsh0.2-22c55e?style=flat-square)](#)
+[![Tests](https://img.shields.io/badge/tests-38%20passed-22c55e?style=flat-square)](#开发与测试)
 
 > **DSH 0.2.x 兼容版**：基于社区版 `0.6.0`（commit `c8db0a7`），保留其 DSH 0.2.x 接口。
 > 已实测通过 DSH `0.2.2-rc.5` 和 `0.2.3-alpha.4`；DSH 0.3.0 及以上请使用上游 0.7.0。
@@ -32,11 +32,11 @@
 
 ## 在 DSH 0.2.x 中安装
 
-1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.6.2-dsh0.2.tgz`，可用 `npm pack` 生成）。
+1. 在 DSH 0.2.x 的机器上准备好本兼容版的 `.tgz` 包（`local-dsh-weknora-visual-0.6.3-dsh0.2.tgz`，可用 `npm pack` 生成）。
 2. 安装到正在使用的 profile：
 
    ```sh
-   dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.2-dsh0.2.tgz
+   dsh plugin --profile web add ./local-dsh-weknora-visual-0.6.3-dsh0.2.tgz
    ```
 
 3. 启动 `dsh web`，在 **设置 → StarMemory 知识库** 填写服务地址和 API Key；保存后点「测试连接并拉取知识库」。
@@ -58,10 +58,16 @@ dsh plugin --profile web add ./dsh-weknora-visual-0.2
 - 使用与 WeKnora 卡片相同的 `save-manual` 保存路径；不修改当前对话，也不会把回答发给模型或外部网络。
 - 共享知识库也会出现在目标知识库下拉列表中，并显示其部门/共享空间信息。
 
-如果要的是 dsh-mnemon 那种自动日记归档、按轮召回和模型整理，可以把它作为
-dsh-mnemon 的 Memory Space Provider 接入，而不是复制一套记忆存储。完整安装、
-0.2.x Provider 登记补丁和 StarMemory 连接步骤见
-[`docs/starmemory-dsh-mnemon.md`](docs/starmemory-dsh-mnemon.md)。
+### 自动知识沉淀（内置，无需 dsh-mnemon）
+
+在 **设置 → StarMemory 知识库 → 知识沉淀** 开启「自动沉淀已完成的对话」，
+填入目标知识库 ID，并确认已开启「允许写入知识库」。之后每轮对话完成时，
+插件会把这一轮的用户正文和模型回答正文保存成一条 StarMemory 知识库笔记。
+
+- 只收录用户的消息和模型的文本回答；不收录推理过程、工具调用、系统/开发者注入内容。
+- 每轮一条 Markdown 笔记，标题包含时间、会话短号和轮次；超长内容会保留头尾并标注截断。
+- 知识沉淀由 StarMemory 插件自身完成，不需要下载或安装 dsh-mnemon，也不使用第二个记忆存储。
+- 部门共享知识库同样可以作为沉淀目标；写入权限仍由 StarMemory 服务端判断。
 
 ---
 
@@ -88,6 +94,7 @@ dsh-mnemon 的 Memory Space Provider 接入，而不是复制一套记忆存储�
 | **Wiki & 知识图谱** | 顶栏 `文档 / Wiki / 图谱` 三页签：Wiki 支持索引页、知识/摘要双栏、目录树、服务端搜索、`[[双向链接]]` 跳转、阅读历史前进/后退、TOC 大纲定位与正文安全代理原图；图谱支持类型图例筛选、自动适配视图（Fit）、1跳/2跳邻域聚焦、实体检索与一键跳转 Wiki |
 | **正文图文并茂** | 基于 `AES-256-GCM` 密封令牌与浏览器会话鉴权的图片安全代理，支持 `/weknora` 卡片与普通对话回复正文（`weknora-image` 块）高清内嵌渲染，永不暴露上游 API Key |
 | **多轮 · Agent · 联网 · 标签** | `/weknora` 按会话隔离复用上下文（支持 `--new` 开新会话、`--session <ID>` 精准续接），支持 `--agent <ID>`、`--web`、`--tag <标签>`，回答卡片支持一键「存入知识库」 |
+| **知识沉淀（内置）** | 每条普通回答的操作栏可一键「存入 StarMemory 知识库」；设置页还可开启「自动沉淀已完成的对话」，每轮结束后把用户和助手正文写入指定知识库，无需 dsh-mnemon |
 | **快捷控制面板 & 状态持久化** | 输入框 `StarMemory` 按钮持久化开关状态并附带 `▾` 快捷面板，可随时勾选当前检索知识库、切换 `RAG / Agent` 模式与联网搜索；默认开启「只读保护（`allowWrite: false`）」 |
 
 ---

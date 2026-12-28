@@ -64,6 +64,12 @@ window.__ModuleLoader__.load({
         fieldWebSearch: 'Enable Web Search by default (requires server support)',
         fieldAllowWrite: 'Allow writing to knowledge base (Read-only protection)',
         fieldAllowWriteHint: 'Disabled by default to prevent accidental writes. Enable to unlock /weknora-save, weknora_save_note, and weknora_import_url.',
+        setSecCapture: 'Knowledge Precipitation', setSecCaptureDesc: 'Automatically retain completed conversations in a StarMemory knowledge base — no dsh-mnemon install needed.',
+        fieldAutoArchive: 'Auto-archive completed conversations',
+        fieldAutoArchiveHint: 'After each completed turn, save the user and assistant text as a StarMemory KB note. Requires “Allow writing to knowledge base” to be enabled.',
+        fieldAutoArchiveKb: 'Archive target knowledge base',
+        fieldAutoArchiveKbPlaceholder: 'Knowledge base ID (use Test Connection to fetch IDs)',
+        fieldAutoArchiveKbHint: 'Required for auto-archive. You can also copy an ID from the knowledge-base list below after Test Connection.',
         fieldAdvanced: 'Advanced & Timeout Settings',
         fieldSearchCount: 'Default /weknora-search results',
         fieldReqTimeout: 'Request timeout (ms)', fieldChatTimeout: 'Chat total timeout (ms)', fieldIdleTimeout: 'Stream idle timeout (ms)',
@@ -175,6 +181,12 @@ window.__ModuleLoader__.load({
         fieldWebSearch: '默认开启联网搜索（需 StarMemory 服务端支持）',
         fieldAllowWrite: '允许写入知识库（只读保护开关）',
         fieldAllowWriteHint: '默认关闭以防误写知识库；开启后才允许使用 /weknora-save 以及 weknora_save_note / weknora_import_url 工具。',
+        setSecCapture: '知识沉淀', setSecCaptureDesc: '每轮对话结束后自动把正文沉淀到 StarMemory 知识库，不再需要额外安装 dsh-mnemon。',
+        fieldAutoArchive: '自动沉淀已完成的对话',
+        fieldAutoArchiveHint: '每轮结束后把用户和助手的正文保存为一条 StarMemory 知识库笔记；需要同时开启「允许写入知识库」。',
+        fieldAutoArchiveKb: '沉淀目标知识库',
+        fieldAutoArchiveKbPlaceholder: '知识库 ID（先点测试连接可拉取列表）',
+        fieldAutoArchiveKbHint: '自动沉淀必须填写；可以先点「测试连接并拉取知识库」，再复制下方列表中的知识库 ID。',
         fieldAdvanced: '高级与超时设置',
         fieldSearchCount: '/weknora-search 默认返回条数',
         fieldReqTimeout: '普通请求超时（毫秒）', fieldChatTimeout: '问答总超时（毫秒）', fieldIdleTimeout: '流空闲超时（毫秒）',
@@ -2198,6 +2210,8 @@ window.__ModuleLoader__.load({
       const [defaultAgentId, setDefaultAgentId] = useState('');
       const [webSearchEnabled, setWebSearchEnabled] = useState(false);
       const [allowWrite, setAllowWrite] = useState(false);
+      const [autoArchiveEnabled, setAutoArchiveEnabled] = useState(false);
+      const [autoArchiveKnowledgeBaseId, setAutoArchiveKnowledgeBaseId] = useState('');
       const [workbenchActions, setWorkbenchActions] = useState({ ...DEFAULT_WORKBENCH_ACTIONS });
       const [workbenchNotice, setWorkbenchNotice] = useState('');
       const [requestTimeoutMs, setRequestTimeoutMs] = useState(30000);
@@ -2223,6 +2237,8 @@ window.__ModuleLoader__.load({
         setDefaultAgentId(s.defaultAgentId || '');
         setWebSearchEnabled(Boolean(s.webSearchEnabled));
         setAllowWrite(Boolean(s.allowWrite));
+        setAutoArchiveEnabled(Boolean(s.autoArchiveEnabled));
+        setAutoArchiveKnowledgeBaseId(typeof s.autoArchiveKnowledgeBaseId === 'string' ? s.autoArchiveKnowledgeBaseId : '');
         if (s.workbenchActions && typeof s.workbenchActions === 'object') {
           setWorkbenchActions({ ...DEFAULT_WORKBENCH_ACTIONS, ...s.workbenchActions });
         }
@@ -2272,6 +2288,8 @@ window.__ModuleLoader__.load({
             defaultAgentId: defaultAgentId.trim(),
             webSearchEnabled,
             allowWrite,
+            autoArchiveEnabled,
+            autoArchiveKnowledgeBaseId: autoArchiveKnowledgeBaseId.trim(),
             workbenchActions,
             workbenchNotice: workbenchNotice.trim(),
             requestTimeoutMs: Number.parseInt(String(requestTimeoutMs), 10) || 30000,
@@ -2498,6 +2516,34 @@ window.__ModuleLoader__.load({
               ),
               h(SwitchControl, { checked: allowWrite, onChange: setAllowWrite }),
             ),
+          ),
+        ),
+
+        h('section', { className: 'weknora-set-card' },
+          h('div', { className: 'weknora-set-card-head' },
+            h('h3', { className: 'weknora-set-card-title' }, t('setSecCapture')),
+            h('span', { className: 'weknora-caption' }, t('setSecCaptureDesc')),
+          ),
+          h('label', { className: 'weknora-set-switch-row' },
+            h('span', { className: 'weknora-set-switch-meta' },
+              h('span', { className: 'weknora-set-switch-title' }, t('fieldAutoArchive')),
+              h('span', { className: 'weknora-caption' }, t('fieldAutoArchiveHint')),
+            ),
+            h(SwitchControl, { checked: autoArchiveEnabled, onChange: setAutoArchiveEnabled }),
+          ),
+          h('div', { className: 'weknora-field' },
+            h('label', null, t('fieldAutoArchiveKb')),
+            h('input', {
+              className: 'weknora-input',
+              type: 'text',
+              list: 'weknora-auto-archive-kbs',
+              value: autoArchiveKnowledgeBaseId,
+              placeholder: t('fieldAutoArchiveKbPlaceholder'),
+              onChange: e => setAutoArchiveKnowledgeBaseId(e.target.value),
+            }),
+            Array.isArray(testResult?.knowledgeBases) && testResult.knowledgeBases.length > 0 && h('datalist', { id: 'weknora-auto-archive-kbs' },
+              testResult.knowledgeBases.map(kb => h('option', { key: kb.id, value: kb.id, label: kb.name || kb.id }))),
+            h('span', { className: 'weknora-caption' }, t('fieldAutoArchiveKbHint')),
           ),
         ),
 

@@ -28,6 +28,7 @@ import {
   WORKBENCH_ROUTE,
 } from './host.js';
 import { createWeknoraClient, normalizeBaseUrl, WeknoraError } from './weknora.js';
+import { formatCompletedTurnForArchive, latestCompletedTurn } from './knowledge.js';
 
 export const name = 'weknora-visual';
 export const inject = ['commands', 'connection', 'credentials', 'tools'];
@@ -45,6 +46,8 @@ export const Config = Schema.object({
   defaultAgentId: Schema.string().default('').description('可选：默认使用的 StarMemory 智能体 ID（agent 模式生效）'),
   webSearchEnabled: Schema.boolean().default(false).description('默认开启联网搜索（需 StarMemory 服务端支持）'),
   allowWrite: Schema.boolean().default(false).description('允许写入知识库（只读保护开关，默认关闭；开启后才允许 /weknora-save 与写入类工具）'),
+  autoArchiveEnabled: Schema.boolean().default(false).description('自动知识沉淀：每轮对话完成后，把用户和助手正文保存为 StarMemory 知识库笔记'),
+  autoArchiveKnowledgeBaseId: Schema.string().default('').description('自动知识沉淀的目标知识库 ID'),
   requestTimeoutMs: Schema.number().step(1).min(1_000).max(120_000).default(30_000).description('普通接口请求超时（毫秒）'),
   chatTimeoutMs: Schema.number().step(1).min(5_000).max(900_000).default(180_000).description('知识库问答总超时（毫秒）'),
   streamIdleTimeoutMs: Schema.number().step(1).min(5_000).max(300_000).default(60_000).description('问答流无新数据空闲超时（毫秒）'),
@@ -512,6 +515,9 @@ export function apply(ctx, config) {
   let cachedCapabilities = undefined;
   let disposed = false;
   let activeToolDisposers = [];
+  const archivedTurnKeys = new Set();
+  const archivingTurnKeys = new Set();
+  let archiveQueue = Promise.resolve();
 
   const rememberSession = (convKey, sessionId) => {
     if (!sessionId) return;
@@ -589,6 +595,10 @@ export function apply(ctx, config) {
       defaultAgentId: typeof saved.defaultAgentId === 'string' ? saved.defaultAgentId : (config.defaultAgentId ?? ''),
       webSearchEnabled: typeof saved.webSearchEnabled === 'boolean' ? saved.webSearchEnabled : Boolean(config.webSearchEnabled),
       allowWrite: typeof saved.allowWrite === 'boolean' ? saved.allowWrite : Boolean(config.allowWrite),
+      autoArchiveEnabled: typeof saved.autoArchiveEnabled === 'boolean' ? saved.autoArchiveEnabled : Boolean(config.autoArchiveEnabled),
+      autoArchiveKnowledgeBaseId: typeof saved.autoArchiveKnowledgeBaseId === 'string'
+        ? saved.autoArchiveKnowledgeBaseId
+        : (config.autoArchiveKnowledgeBaseId ?? ''),
       workbenchActions: normalizeWorkbenchActions(saved.workbenchActions),
       workbenchNotice: typeof saved.workbenchNotice === 'string' ? saved.workbenchNotice : '',
       requestTimeoutMs: saved.requestTimeoutMs ?? config.requestTimeoutMs ?? 30_000,
@@ -660,6 +670,8 @@ export function apply(ctx, config) {
       defaultAgentId: effective.defaultAgentId,
       webSearchEnabled: effective.webSearchEnabled,
       allowWrite: effective.allowWrite,
+      autoArchiveEnabled: effective.autoArchiveEnabled,
+      autoArchiveKnowledgeBaseId: effective.autoArchiveKnowledgeBaseId,
       workbenchActions: effective.workbenchActions,
       workbenchNotice: effective.workbenchNotice,
       requestTimeoutMs: effective.requestTimeoutMs,
@@ -716,6 +728,40 @@ export function apply(ctx, config) {
     } catch (error) {
       return { ok: false, error: messageFor(error, signal) };
     }
+  };
+
+  const enqueueAutoArchive = (session, turn) => {
+    if (!session || typeof turn !== 'number') return;
+    let archive;
+    try {
+      archive = formatCompletedTurnForArchive(session, turn);
+    } catch (error) {
+      ctx.logger?.warn?.(`[dsh-weknora-visual] auto archive turn read failed: ${error?.message ?? error}`);
+      return;
+    }
+    if (!archive) return;
+    const key = `${archive.sessionId}:${turn}`;
+    if (archivedTurnKeys.has(key) || archivingTurnKeys.has(key)) return;
+    archivingTurnKeys.add(key);
+    archiveQueue = archiveQueue.then(async () => {
+      try {
+        const effective = await getEffectiveConfig();
+        if (!effective.autoArchiveEnabled || !effective.allowWrite) return;
+        const kbId = String(effective.autoArchiveKnowledgeBaseId ?? '').trim();
+        if (!kbId) return;
+        const client = await makeClient();
+        await client.saveManualKnowledge(kbId, { title: archive.title, content: archive.content });
+        archivedTurnKeys.add(key);
+        if (archivedTurnKeys.size > 2000) {
+          const oldest = archivedTurnKeys.values().next().value;
+          if (oldest !== undefined) archivedTurnKeys.delete(oldest);
+        }
+      } catch (error) {
+        ctx.logger?.warn?.(`[dsh-weknora-visual] auto archive failed: ${error?.message ?? error}`);
+      } finally {
+        archivingTurnKeys.delete(key);
+      }
+    }).catch(() => {});
   };
 
   const resolveRuntimeOptions = async (explicit = {}, effective, convKey = '') => {
@@ -2012,6 +2058,46 @@ export function apply(ctx, config) {
       }
     }
   };
+
+  ctx.effect(() => {
+    const disposers = [];
+    if (typeof ctx.on === 'function') {
+      try {
+        const off = ctx.on('agent/turn-stopping', (payload) => {
+          const session = ctx.agent?.session;
+          if (session && typeof payload?.turn === 'number') enqueueAutoArchive(session, payload.turn);
+        });
+        if (typeof off === 'function') disposers.push(off);
+      } catch (error) {
+        ctx.logger?.warn?.(`[dsh-weknora-visual] failed to listen agent/turn-stopping: ${error?.message ?? error}`);
+      }
+      try {
+        const off = ctx.on('agent/pre-step', async (input, next) => {
+          const decision = await next();
+          try {
+            if (decision && decision.kind === 'enter') {
+              const session = input?.agent?.session ?? ctx.agent?.session;
+              if (session) {
+                const turn = latestCompletedTurn(session);
+                if (typeof turn === 'number') enqueueAutoArchive(session, turn);
+              }
+            }
+          } catch {
+            // A failed backfill must never block the next step.
+          }
+          return decision;
+        }, { prepend: true });
+        if (typeof off === 'function') disposers.push(off);
+      } catch (error) {
+        ctx.logger?.warn?.(`[dsh-weknora-visual] failed to listen agent/pre-step: ${error?.message ?? error}`);
+      }
+    }
+    return () => {
+      for (const off of disposers) {
+        try { off(); } catch { /* already disposed */ }
+      }
+    };
+  }, 'StarMemory automatic knowledge precipitation');
 
   ctx.effect(() => {
     disposed = false;

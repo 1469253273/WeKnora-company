@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-weknora-visual",
-  "version": "0.6.2-dsh0.2",
+  "version": "0.6.3-dsh0.2",
   "private": true,
   "description": "StarMemory knowledge base answers with inline images in DeepSeek Harness",
   "type": "module",
@@ -10,7 +10,7 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "host.js", "weknora.js", "client.js", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg"],
+  "files": ["index.js", "host.js", "weknora.js", "knowledge.js", "client.js", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg"],
   "scripts": { "test": "node --test tests/*.test.js" },
   "dependencies": { "@deepseek-ai/schemastery": "3.19.0" },
   "engines": { "dsh": "^0.2.2-rc.5" },

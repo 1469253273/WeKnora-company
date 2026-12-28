@@ -122,6 +122,12 @@ export async function saveSettings(credentials, patch) {
     if (typeof patch.allowWrite === 'boolean') {
       next.allowWrite = patch.allowWrite;
     }
+    if (typeof patch.autoArchiveEnabled === 'boolean') {
+      next.autoArchiveEnabled = patch.autoArchiveEnabled;
+    }
+    if (typeof patch.autoArchiveKnowledgeBaseId === 'string') {
+      next.autoArchiveKnowledgeBaseId = patch.autoArchiveKnowledgeBaseId.trim();
+    }
     if (patch.workbenchActions && typeof patch.workbenchActions === 'object') {
       next.workbenchActions = normalizeWorkbenchActions({
         ...(prev.workbenchActions && typeof prev.workbenchActions === 'object' ? prev.workbenchActions : {}),
