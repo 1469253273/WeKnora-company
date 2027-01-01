@@ -4,6 +4,7 @@
 **Git tag：** `company-2026-12-28`  
 **适用环境：** 公司内网（Windows DSH 0.2.x）  
 **DSH 插件：** `local-dsh-weknora-visual-0.7.0-dsh0.2.tgz`
+**报告插件：** `local-dsh-starmemory-report-0.1.0-dsh0.2.tgz`
 
 本版本在 WeKnora v0.9.1 基础上增加部门、部门共享空间与 DSH 内部知识库插件。
 
@@ -61,6 +62,23 @@
 - 标准：每轮 1 次搜索 + 1 页分块读取（最多 8 个 chunk）；深度：不设插件级限制。
 - 预算按会话和轮次计数；无 session 的调用不启用预算，避免误拦其他调用。
 
+### 8. StarReport 报告室（独立 DSH 0.2.x 插件）
+
+- 新增 `packages/dsh-starmemory-report` 插件：在 DSH 左侧栏提供「StarMemory 报告室」。
+- 支持上传多份模板（HTML / CSS / Markdown / TXT / DOCX / PPTX）；HTML 可使用
+  `{{title}}`、`{{toc}}`、`{{content}}`、`{{updated_at}}`，DOCX/PPTX 会提取文字结构与主题色。
+- 报告先有分节骨架；每条 `starreport_write_section` 完成后立即重新生成 `report.html`，
+  侧栏预览约 1 秒内原地刷新，不需要等全文写完。
+- 提供 `starreport_templates`、`starreport_template_info`、`starreport_start`、
+  `starreport_write_section`、`starreport_add_section`、`starreport_set_sources`、
+  `starreport_status`、`starreport_list_reports`、`starreport_export` 九个工具。
+- `starreport_export` 可同时生成 HTML、可编辑 DOCX 和可编辑 PPTX。可先把 StarMemory 检索到的
+  文档标题、链接和说明放入报告来源。
+- 模板和报告默认保存在本机 `~/.starreport`，不需要额外插件或联网。
+- 安装：`dsh plugin --profile web add ./local-dsh-starmemory-report-0.1.0-dsh0.2.tgz`。
+  说明见包内 `README.md`。
+- StarReport 安装包 SHA-256：`2f053df6440627352df4650d5eccd8d9fbf1c3f7c70801ba9bc5fa63d167c666`
+
 ## 升级步骤
 
 ### WeKnora 服务端
@@ -71,6 +89,7 @@
    - SQLite：`migrations/sqlite/000062_departments.up.sql` → `000063_tenant_api_key_owner.up.sql` → `000064_knowledge_feedback.up.sql` → `000065_knowledge_candidates.up.sql`
 3. 在 **系统管理员 → 部门管理** 中建立部门树，导入名单；已有共享空间用“编辑部门 → 共享空间”完成关联。
 4. 让每个用户用自己的登录账号重新创建 API Key，并将新 Key 填回 DSH 设置；旧 Key 仍是租户级身份。平台型 API Key 的合成身份没有部门关系，不会带出部门共享空间。
+5. DSH 0.2 用户安装 StarReport 报告插件（见上方安装包）。报告写入 `~/.starreport` 目录。
 
 ### DSH 0.2.x 插件
 
@@ -111,3 +130,4 @@ dsh web
 - StarMemory 显示品牌与普通回答“存入知识库”操作
 - 0.6.3：内置知识沉淀（无需 dsh-mnemon）
 - 0.7.0：API Key 用户身份绑定、沉淀候选审核、知识反馈、快搜模式
+- 0.1.0 StarReport：模板库、逐节实时预览、HTML/DOCX/PPTX 导出

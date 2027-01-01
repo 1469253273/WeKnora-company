@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "StarMemory Report Studio",
+    "description": "A progressive report and slide authoring workspace: write one section or block at a time, see the formatted page update live, keep a template library, and export HTML, PPTX or DOCX.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: starmemory-report
+      name: '@local/dsh-starmemory-report'
+      config: {}
