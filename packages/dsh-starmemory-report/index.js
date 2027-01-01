@@ -45,7 +45,7 @@ function toolReport(state) {
     sections: doc.sections.map(sectionSummary),
     nextSectionId: next?.id,
     nextSectionTitle: next?.title,
-    livePreview: '在 DSH 左侧「StarMemory 报告室」面板里选择本报告，页面会逐块自动刷新。',
+    livePreview: '对话右侧的 StarReport 报告工作区会自动打开并逐块刷新；如未打开，点击对话输入区旁的「报告室」按钮，或在右侧栏的引导页选择「StarMemory 报告室」。',
   };
 }
 

@@ -4,9 +4,10 @@
 
 ## 它做什么
 
-- **渐进式报告**：`starreport_start` 先创建带占位小节的骨架；每调用一次
-  `starreport_write_section`，`report.html` 立即重新生成，左侧「StarMemory 报告室」
-  面板里的 iframe 约 1 秒内原地刷新。
+- **渐进式报告，右侧工作区**：聊天始终留在中间。右边是 StarReport 报告工作区（和 Claude
+  Artifacts 类似的分栏）：`starreport_start` 先创建带占位小节的骨架；每调用一次
+  `starreport_write_section`，`report.html` 立即重新生成，右侧 iframe 约 1 秒内原地刷新。
+  新报告或新一节写入时，工作区会自动展开；也可随时点击对话输入区旁的「报告室」按钮打开。
 - **模板库**：在面板上传 HTML、CSS、Markdown/TXT、DOCX 或 PPTX。支持多份同时留存。
   HTML 模板可以使用 `{{title}}`、`{{toc}}`、`{{content}}`、`{{updated_at}}` 占位符；
   没有 `{{content}}` 的 HTML 会复用其 `<style>`。DOCX/PPTX 会提取正文、幻灯片标题和主题色
@@ -20,8 +21,9 @@
 
 ## 用法
 
-1. 安装并重启 DSH 0.2.x 后，左侧出现 **StarMemory 报告室**。
-2. 在面板的「模板库」上传 1–5 份模板。
+1. 安装并重启 DSH 0.2.x 后，对话输入区旁出现 **报告室** 按钮；点击它会把报告工作区打开在
+   对话右侧（不会把聊天替换掉）。也可以在右侧栏引导页选择「StarMemory 报告室」。
+2. 在工作区的「模板库」上传 1–5 份模板。
 3. 对助手说：*「用公司报告模板做一份 2026 年 Q4 分析，先建框架再逐节写。」*
 4. 助手会按顺序调用：
 
@@ -34,7 +36,12 @@
    starreport_export { reportId, formats: ['html','docx','pptx'] }
    ```
 
-5. 面板会显示当前报告的进度、节状态和实时页面；可下载 HTML/Word/PowerPoint。
+5. 右侧工作区会显示当前报告的进度、节状态和实时页面；可下载 HTML/Word/PowerPoint。
+
+包内附一份已适配 `{{title}}` / `{{content}}` 的示例模板：
+[`templates/strategy-report.html`](templates/strategy-report.html)，来自 MIT 许可的
+[OpenReports Strategy Report](https://github.com/lukassem1/OpenReports)（署名和许可见
+`templates/NOTICE.md`、`templates/LICENSE.OpenReports`）。
 
 ## Agent 工具
 

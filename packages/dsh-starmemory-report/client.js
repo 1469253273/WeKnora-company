@@ -1,9 +1,11 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-starmemory-report',
   factory(require) {
-    const { createElement: h, Fragment, useEffect, useId, useState } = require('react');
+    const { createElement: h, Fragment, useEffect, useId, useRef, useState } = require('react');
     const locale = 'starmemory-report';
     const API = 'api/starmemory-report/api';
+    const TAB_KIND = 'starmemory-report';
+    const TAB_ID = '@local/dsh-starmemory-report/report-workspace';
     const dictionaries = {
       en: {
         title: 'StarMemory Report Studio',
@@ -22,6 +24,9 @@ window.__ModuleLoader__.load({
         progress: 'sections',
         draft: 'Draft',
         complete: 'Complete',
+        workspaceShort: 'Reports',
+        openWorkspace: 'Open the StarReport workspace in the right sidebar',
+        openWorkspaceFailed: 'Could not open the report workspace: ',
         export: 'Export files',
         exporting: 'Exporting…',
         downloadHtml: 'Download HTML',
@@ -53,6 +58,9 @@ window.__ModuleLoader__.load({
         progress: '节',
         draft: '草稿',
         complete: '已完成',
+        workspaceShort: '报告室',
+        openWorkspace: '在右侧栏打开 StarReport 报告工作区',
+        openWorkspaceFailed: '无法打开报告工作区：',
         export: '导出文件',
         exporting: '导出中…',
         downloadHtml: '下载 HTML',
@@ -70,7 +78,7 @@ window.__ModuleLoader__.load({
     };
 
     const styles = `
-      .sr-root { padding:18px 22px 28px; height:100%; overflow:auto; }
+      .sr-root { padding:18px 22px 28px; height:100%; overflow:auto; container-type:inline-size; }
       .sr-title { margin:0; font-size:24px; }
       .sr-subtitle { margin:5px 0 16px; color:var(--dsw-alias-label-caption,#667085); font-size:13px; }
       .sr-grid { display:grid; grid-template-columns:270px minmax(0,1fr); gap:16px; align-items:start; }
@@ -101,6 +109,14 @@ window.__ModuleLoader__.load({
       .sr-error { color:#b42318; font-size:12px; margin:6px 0; }
       .sr-ok { color:#0f766e; font-size:12px; margin:6px 0; }
       .sr-downloads { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+      .sr-launch { display:inline-flex; align-items:center; gap:4px; flex:none; padding:2px 6px; font-size:12px; }
+      .sr-launch-error { color:#b42318; font-size:11px; }
+      @container (max-width: 780px) {
+        .sr-root { padding:14px 16px 24px; }
+        .sr-title { font-size:20px; }
+        .sr-grid { grid-template-columns:1fr; }
+        .sr-frame { height:62vh; min-height:360px; }
+      }
     `;
 
     function PanelIcon() {
@@ -171,9 +187,9 @@ window.__ModuleLoader__.load({
       }, []);
 
       useEffect(() => {
-        if (!selectedId) return undefined;
         let alive = true;
         const tick = async () => {
+          if (!selectedId) return;
           try {
             const res = await fetch(`${API}?action=state&reportId=${encodeURIComponent(selectedId)}&_=${Date.now()}`, { credentials: 'same-origin' });
             const data = await res.json();
@@ -311,8 +327,40 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function ReportLauncher({ t, onOpen }) {
+      const [failure, setFailure] = useState('');
+      const seenRef = useRef(null);
+      const openNow = () => {
+        try { onOpen(); setFailure(''); }
+        catch (err) { setFailure(`${t('openWorkspaceFailed')}${err?.message || err}`); }
+      };
+      useEffect(() => {
+        let alive = true;
+        async function check() {
+          try {
+            const res = await fetch(`${API}?action=overview&_=${Date.now()}`, { credentials: 'same-origin' });
+            const data = await res.json();
+            if (!alive || !data?.ok) return;
+            const latest = data.reports?.[0]?.updatedAt || '';
+            if (seenRef.current === null) { seenRef.current = latest; return; }
+            if (latest && latest !== seenRef.current) {
+              seenRef.current = latest;
+              try { onOpen(); setFailure(''); } catch { /* the button remains available */ }
+            }
+          } catch { /* the button remains available */ }
+        }
+        check();
+        const timer = setInterval(check, 1200);
+        return () => { alive = false; clearInterval(timer); };
+      }, []);
+      return h('button', {
+        type: 'button', className: 'sr-btn sr-launch', title: t('openWorkspace'),
+        'aria-label': t('openWorkspace'), onClick: openNow,
+      }, h(PanelIcon), h('span', null, t('workspaceShort')), failure && h('span', { className: 'sr-launch-error' }, failure));
+    }
+
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(locale, dictionaries), 'starreport: localized page');
         ctx.effect(() => {
@@ -322,17 +370,25 @@ window.__ModuleLoader__.load({
           return () => tag.remove();
         }, 'starreport: styles');
         const bound = ctx.locale.bind(locale);
-        const PANEL_ID = 'starmemory-report';
         ctx.effect(() => {
-          const offMain = ctx.slots.inject('main', () => ctx.slots.register({
-            name: 'main', key: PANEL_ID, locale,
+          const disposeType = ctx.sidebarRightTabs.register({
+            id: TAB_ID, kind: TAB_KIND, title: () => bound('title'),
+            guide: [{
+              id: 'report-workspace', order: 35,
+              title: () => bound('title'), description: () => bound('subtitle'), icon: PanelIcon,
+            }],
+          });
+          const offBody = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+            name: 'sidebar.right.pane.tab', key: TAB_ID, locale,
           }, StarReportPage));
-          const offSide = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-            name: 'sidebar.panellist', id: PANEL_ID, order: 29,
-            label: () => bound('title'), locale,
-          }, PanelIcon));
-          return () => { offMain(); offSide(); };
-        }, 'starreport: sidebar page');
+          const LaunchButton = props => h(ReportLauncher, {
+            ...props, onOpen: () => ctx.sidebarRight.openTab(TAB_KIND),
+          });
+          const offLaunch = ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+            name: 'conversation.input.left', id: 'starmemory-report-open', order: 30, locale,
+          }, LaunchButton));
+          return () => { offLaunch(); offBody(); disposeType(); };
+        }, 'starreport: right-sidebar workspace');
       },
     };
   },

@@ -4,7 +4,7 @@
 **Git tag：** `company-2026-12-28`  
 **适用环境：** 公司内网（Windows DSH 0.2.x）  
 **DSH 插件：** `local-dsh-weknora-visual-0.7.0-dsh0.2.tgz`
-**报告插件：** `local-dsh-starmemory-report-0.1.0-dsh0.2.tgz`
+**报告插件：** `local-dsh-starmemory-report-0.2.1-dsh0.2.tgz`
 
 本版本在 WeKnora v0.9.1 基础上增加部门、部门共享空间与 DSH 内部知识库插件。
 
@@ -64,20 +64,22 @@
 
 ### 8. StarReport 报告室（独立 DSH 0.2.x 插件）
 
-- 新增 `packages/dsh-starmemory-report` 插件：在 DSH 左侧栏提供「StarMemory 报告室」。
+- 新增 `packages/dsh-starmemory-report` 插件：「报告室」按钮在对话输入区旁，点击后在**对话
+  右侧**展开文档/PPT 工作区；聊天保持在中间。新报告或新一节写入时，右侧工作区会自动展开。
 - 支持上传多份模板（HTML / CSS / Markdown / TXT / DOCX / PPTX）；HTML 可使用
   `{{title}}`、`{{toc}}`、`{{content}}`、`{{updated_at}}`，DOCX/PPTX 会提取文字结构与主题色。
 - 报告先有分节骨架；每条 `starreport_write_section` 完成后立即重新生成 `report.html`，
-  侧栏预览约 1 秒内原地刷新，不需要等全文写完。
+  右侧预览约 1 秒内原地刷新，不需要等全文写完。修复无报告时上传模板后列表不自动刷新的问题。
 - 提供 `starreport_templates`、`starreport_template_info`、`starreport_start`、
   `starreport_write_section`、`starreport_add_section`、`starreport_set_sources`、
   `starreport_status`、`starreport_list_reports`、`starreport_export` 九个工具。
 - `starreport_export` 可同时生成 HTML、可编辑 DOCX 和可编辑 PPTX。可先把 StarMemory 检索到的
   文档标题、链接和说明放入报告来源。
 - 模板和报告默认保存在本机 `~/.starreport`，不需要额外插件或联网。
-- 安装：`dsh plugin --profile web add ./local-dsh-starmemory-report-0.1.0-dsh0.2.tgz`。
+- 包内附带适配好的 OpenReports Strategy Report 示例模板（MIT，保留署名），可直接上传。
+- 安装：`dsh plugin --profile web add ./local-dsh-starmemory-report-0.2.1-dsh0.2.tgz`。
   说明见包内 `README.md`。
-- StarReport 安装包 SHA-256：`2f053df6440627352df4650d5eccd8d9fbf1c3f7c70801ba9bc5fa63d167c666`
+- StarReport 安装包 SHA-256：`f346a0b28cc2941b9276da82225b94aa805b9fd6c797b269e90aeff128413beb`
 
 ## 升级步骤
 
@@ -130,4 +132,4 @@ dsh web
 - StarMemory 显示品牌与普通回答“存入知识库”操作
 - 0.6.3：内置知识沉淀（无需 dsh-mnemon）
 - 0.7.0：API Key 用户身份绑定、沉淀候选审核、知识反馈、快搜模式
-- 0.1.0 StarReport：模板库、逐节实时预览、HTML/DOCX/PPTX 导出
+- 0.2.1 StarReport：右侧报告工作区、自动展开、模板上传修复；0.1.0：模板库、逐节实时预览、HTML/DOCX/PPTX 导出
