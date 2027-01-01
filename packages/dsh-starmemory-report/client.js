@@ -169,7 +169,11 @@ window.__ModuleLoader__.load({
       const [editing, setEditing] = useState(null);
       const [savingEdit, setSavingEdit] = useState(false);
       const [editError, setEditError] = useState('');
+      const [frameHtml, setFrameHtml] = useState('');
       const topReportRef = useRef('');
+      const frameRef = useRef(null);
+      const frameReportRef = useRef('');
+      const frameHtmlRef = useRef('');
       const uploadId = useId();
 
       async function loadOverview() {
@@ -237,6 +241,41 @@ window.__ModuleLoader__.load({
         }, 900);
         return () => { alive = false; clearInterval(timer); };
       }, [selectedId]);
+
+      // Keep the document scroll position while replacing content. A changing
+      // `srcDoc` would reload the iframe from the top on every streamed section.
+      useEffect(() => {
+        const html = state?.html;
+        const reportId = state?.document?.id;
+        if (!html || !reportId) return;
+        if (frameReportRef.current !== reportId) {
+          frameReportRef.current = reportId;
+          frameHtmlRef.current = html;
+          setFrameHtml(html);
+          return;
+        }
+        if (frameHtmlRef.current === html) return;
+        const frame = frameRef.current;
+        let contentDoc = null;
+        try { contentDoc = frame?.contentDocument || null; } catch { contentDoc = null; }
+        const view = contentDoc?.defaultView;
+        if (contentDoc?.body && view) {
+          const previousY = view.scrollY || 0;
+          try {
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            contentDoc.title = parsed.title;
+            contentDoc.body.innerHTML = parsed.body.innerHTML;
+            frameHtmlRef.current = html;
+            view.scrollTo(0, previousY);
+            requestAnimationFrame(() => {
+              try { view.scrollTo(0, previousY); } catch { /* document was replaced */ }
+            });
+            return;
+          } catch { /* fall back to a full reload below */ }
+        }
+        frameHtmlRef.current = html;
+        setFrameHtml(html);
+      }, [state?.html, state?.document?.id]);
 
       async function uploadTemplates(files) {
         if (!files?.length) return;
@@ -403,8 +442,9 @@ window.__ModuleLoader__.load({
               ),
               !doc && h('p', { className: 'sr-muted' }, t('noPreview')),
               doc && state?.html && h('iframe', {
-                className: 'sr-frame', title: t('preview'), sandbox: '',
-                srcDoc: state.html,
+                ref: frameRef,
+                className: 'sr-frame', title: t('preview'), sandbox: 'allow-same-origin',
+                srcDoc: frameHtml,
               }),
             ),
           ),

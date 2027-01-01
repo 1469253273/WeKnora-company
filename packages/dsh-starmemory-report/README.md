@@ -8,6 +8,7 @@
   Artifacts 类似的分栏）：`starreport_start` 先创建带占位小节的骨架；每调用一次
   `starreport_write_section`，`report.html` 立即重新生成，右侧 iframe 约 1 秒内原地刷新。
   新报告或新一节写入时，工作区会自动展开；也可随时点击对话输入区旁的「报告室」按钮打开。
+  同一报告内容更新时只在原文档里替换正文，不会重新加载 iframe，保留当前滚动位置。
 - **模板库**：在面板上传 HTML、CSS、Markdown/TXT、DOCX 或 PPTX。支持多份同时留存。
   HTML 模板可以使用 `{{title}}`、`{{toc}}`、`{{content}}`、`{{updated_at}}` 占位符；
   没有 `{{content}}` 的 HTML 会复用其 `<style>`。DOCX/PPTX 会提取正文、幻灯片标题和主题色
