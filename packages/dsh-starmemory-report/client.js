@@ -34,7 +34,7 @@ window.__ModuleLoader__.load({
         downloadPptx: 'Download PowerPoint',
         preview: 'Live preview',
         noPreview: 'Select a report to see its live page.',
-        editHint: 'Click a section chip to edit its Markdown. Saving regenerates the HTML.',
+        editHint: 'Click a section chip (✓) above to edit its Markdown. The preview text itself is not directly editable.',
         editing: 'Edit section',
         saveEdit: 'Save & render',
         savingEdit: 'Saving…',
@@ -75,7 +75,7 @@ window.__ModuleLoader__.load({
         downloadPptx: '下载 PowerPoint',
         preview: '实时预览',
         noPreview: '选择一份报告查看实时页面。',
-        editHint: '点一下小节名，可以手动编辑正文；保存后会立即重新生成 HTML。',
+        editHint: '点上方带 ✓ 的小节标签可编辑正文；预览里的文字不能直接改。保存后立即重新生成 HTML。',
         editing: '编辑小节',
         saveEdit: '保存并渲染',
         savingEdit: '保存中…',
@@ -174,6 +174,7 @@ window.__ModuleLoader__.load({
       const frameRef = useRef(null);
       const frameReportRef = useRef('');
       const frameHtmlRef = useRef('');
+      const editorRef = useRef(null);
       const uploadId = useId();
 
       async function loadOverview() {
@@ -276,6 +277,17 @@ window.__ModuleLoader__.load({
         frameHtmlRef.current = html;
         setFrameHtml(html);
       }, [state?.html, state?.document?.id]);
+
+      useEffect(() => {
+        if (!editing?.sectionId) return undefined;
+        const frame = requestAnimationFrame(() => {
+          const editor = editorRef.current;
+          if (!editor) return;
+          editor.scrollIntoView({ block: 'center' });
+          try { editor.focus({ preventScroll: true }); } catch { /* ignore */ }
+        });
+        return () => cancelAnimationFrame(frame);
+      }, [editing?.sectionId]);
 
       async function uploadTemplates(files) {
         if (!files?.length) return;
@@ -425,6 +437,7 @@ window.__ModuleLoader__.load({
               editing && h('div', { className: 'sr-editor' },
                 h('div', { className: 'sr-editor-title' }, `${t('editing')} · ${editing.title}`),
                 h('textarea', {
+                  ref: editorRef,
                   className: 'sr-textarea', value: editing.markdown,
                   'aria-label': `${t('editing')} ${editing.title}`,
                   onChange: event => setEditing(prev => (prev ? { ...prev, markdown: event.target.value } : prev)),

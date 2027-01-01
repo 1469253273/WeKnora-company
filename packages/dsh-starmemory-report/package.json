@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-starmemory-report",
-  "version": "0.2.4-dsh0.2",
+  "version": "0.2.5-dsh0.2",
   "private": true,
   "type": "module",
   "description": "StarMemory Report Studio — write reports block by block with a live, template-guided preview and export to HTML, Word or PowerPoint.",
