@@ -14,6 +14,9 @@
   作为写作参考。
 - **多格式导出**：`starreport_export` 会输出 HTML、可编辑 DOCX、可编辑 PPTX。PPTX 中每个
   小节生成一页（最多取 9 行摘要）；无须等全文写完即可导出当前版本。
+- **右侧手动编辑**：点击任意小节 chip，在右侧工作区的文本框里改该节的 Markdown，点「保存并渲染」
+  后会写回同一份报告并重新生成 HTML。改的是节正文（不是整页 HTML 标签）；模板决定版式。
+  DOCX/PPTX 下载后是原生 OOXML，可用 Word/PowerPoint 继续编辑。
 - **与 StarMemory 配合**：先在 StarMemory 知识库里检索，再把查到的标题、链接和说明传给
   `starreport_start` 的 `sources` 或 `starreport_set_sources`，报告自动生成「参考来源」段。
 - **本地存储**：默认在 `~/.starreport/`；报告 JSON、HTML、导出文件和模板原件都在本机，

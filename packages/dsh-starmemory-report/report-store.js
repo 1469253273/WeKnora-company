@@ -78,6 +78,17 @@ function outlineFromText(text) {
     .map(line => line.trim()).filter(Boolean).slice(0, 24);
 }
 
+function withoutLeadingSectionHeading(markdown, title) {
+  const lines = String(markdown ?? '').split(/\r?\n/);
+  const first = lines.findIndex(line => line.trim());
+  if (first < 0) return markdown;
+  const heading = /^(#{1,4})\s+(.+?)\s*#*\s*$/.exec(lines[first]);
+  if (!heading || heading[2].trim() !== String(title ?? '').trim()) return markdown;
+  lines.splice(0, first + 1);
+  while (lines.length && !lines[0].trim()) lines.shift();
+  return lines.join('\n');
+}
+
 /** Markdown section input becomes the typed block model used by both HTML and exports. */
 export function markdownToBlocks(markdown) {
   const source = String(markdown ?? '').replace(/\r\n?/g, '\n').trim();
@@ -135,6 +146,33 @@ export function markdownToBlocks(markdown) {
     push({ type: 'paragraph', text: para.join('\n') });
   }
   return out;
+}
+
+/** Rebuild editable Markdown for reports written before section.markdown existed. */
+export function blocksToMarkdown(blocks) {
+  const parts = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block.type === 'heading') parts.push(`${'#'.repeat(block.level || 3)} ${block.text || ''}`);
+    else if (block.type === 'bullets') parts.push((block.items || []).map(item => `- ${item}`).join('\n'));
+    else if (block.type === 'numbered') parts.push((block.items || []).map((item, index) => `${index + 1}. ${item}`).join('\n'));
+    else if (block.type === 'quote') parts.push(String(block.text || '').split('\n').map(line => `> ${line}`).join('\n'));
+    else if (block.type === 'code') parts.push(`\`\`\`${block.language || ''}\n${block.text || ''}\n\`\`\``);
+    else if (block.type === 'divider') parts.push('---');
+    else if (block.type === 'table') {
+      const columns = block.columns || [];
+      const rows = block.rows || [];
+      const lines = [];
+      if (columns.length) {
+        lines.push(`| ${columns.join(' | ')} |`);
+        lines.push(`| ${columns.map(() => '---').join(' | ')} |`);
+      }
+      for (const row of rows) lines.push(`| ${row.join(' | ')} |`);
+      parts.push(lines.join('\n'));
+    } else if (block.type === 'callout') {
+      parts.push(`> ${block.title ? `**${block.title}**${block.text ? ' — ' : ''}` : ''}${block.text || ''}`);
+    } else parts.push(block.text || '');
+  }
+  return parts.join('\n\n');
 }
 
 export class ReportStore {
@@ -240,6 +278,9 @@ export class ReportStore {
   getReportDocument(id) {
     const doc = readJson(this.reportPath(id));
     if (!doc || doc.schemaVersion !== 1) throw new Error('报告不存在');
+    for (const section of Array.isArray(doc.sections) ? doc.sections : []) {
+      if (typeof section.markdown !== 'string') section.markdown = blocksToMarkdown(section.blocks);
+    }
     return doc;
   }
 
@@ -313,10 +354,10 @@ export class ReportStore {
       const source = typeof item === 'string' ? { title: item } : (item && typeof item === 'object' ? item : {});
       const id = typeof source.id === 'string' && SAFE_SECTION_ID.test(source.id) ? source.id : makeId('sec');
       return {
-        id, title: cleanName(source.title, '未命名小节'), status: 'pending', blocks: [], updatedAt: nowIso(),
+        id, title: cleanName(source.title, '未命名小节'), status: 'pending', blocks: [], markdown: '', updatedAt: nowIso(),
       };
     });
-    if (sections.length === 0) sections.push({ id: makeId('sec'), title: '正文', status: 'pending', blocks: [], updatedAt: nowIso() });
+    if (sections.length === 0) sections.push({ id: makeId('sec'), title: '正文', status: 'pending', blocks: [], markdown: '', updatedAt: nowIso() });
     sections[0].status = 'writing';
     const sources = (Array.isArray(input.sources) ? input.sources : []).slice(0, 100).map(source => ({
       title: cleanName(source?.title, '未命名来源'),
@@ -344,9 +385,11 @@ export class ReportStore {
   writeSection(id, sectionId, markdown) {
     const doc = this.getReportDocument(id);
     const section = this.findSection(doc, sectionId);
-    const blocks = markdownToBlocks(markdown);
+    const source = withoutLeadingSectionHeading(markdown, section.title);
+    const blocks = markdownToBlocks(source);
     if (!blocks.length) throw new Error('小节内容不能为空');
     section.blocks = blocks;
+    section.markdown = String(source);
     section.status = 'done';
     section.updatedAt = nowIso();
     for (const item of doc.sections) {
@@ -364,7 +407,7 @@ export class ReportStore {
 
   addSection(id, title, afterSectionId = '') {
     const doc = this.getReportDocument(id);
-    const section = { id: makeId('sec'), title: cleanName(title, '未命名小节'), status: 'pending', blocks: [], updatedAt: nowIso() };
+    const section = { id: makeId('sec'), title: cleanName(title, '未命名小节'), status: 'pending', blocks: [], markdown: '', updatedAt: nowIso() };
     const afterIndex = afterSectionId ? doc.sections.findIndex(item => item.id === afterSectionId) : -1;
     if (afterIndex >= 0) doc.sections.splice(afterIndex + 1, 0, section);
     else doc.sections.push(section);

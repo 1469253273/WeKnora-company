@@ -134,7 +134,7 @@ export function apply(ctx, config = {}) {
     },
     {
       name: 'starreport_write_section',
-      description: '把一节正文写入现有 StarMemory 报告；每次成功后 report.html 会立刻重新生成，前端预览会原地更新，所以应当一节一节调用，不要等全文写完才调用。markdown 支持标题/段落/列表/引用/表格/代码块。重复调用同一 sectionId 可修订该节。',
+      description: '把一节正文写入现有 StarMemory 报告；每次成功后 report.html 会立刻重新生成，前端预览会原地更新，所以应当一节一节调用，不要等全文写完才调用。markdown 支持段落/列表/引用/表格/代码块；小节标题已由 section 显示，正文不要再重复同一个标题。重复调用同一 sectionId 可修订该节。用户也可以在右侧报告工作区点小节名手动编辑同样的 Markdown。',
       parameters: {
         type: 'object',
         properties: {

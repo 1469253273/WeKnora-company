@@ -68,6 +68,7 @@ test('templates can be uploaded and referenced by a report, then rendered progre
     const afterFirst = store.writeSection(started.document.id, first.id,
       '## 市场背景\n\n需求正在**增长**。\n\n- 客户 A\n- 客户 B');
     assert.equal(afterFirst.progress.done, 1);
+    assert.match(afterFirst.document.sections[0].markdown, /## 市场背景/);
     assert.match(afterFirst.html, /市场背景/);
     assert.match(afterFirst.html, /<strong>增长<\/strong>/);
     assert.equal(afterFirst.document.sections[1].status, 'writing');

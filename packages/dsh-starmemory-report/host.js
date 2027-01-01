@@ -90,6 +90,12 @@ export function createReportHttpHandler({ connection, store }) {
       if (body.action === 'delete-report') {
         return jsonResponse({ ok: true, ...store.deleteReport(body.id) });
       }
+      if (body.action === 'write-section') {
+        return jsonResponse({
+          ok: true,
+          ...store.writeSection(body.reportId, body.sectionId, body.markdown),
+        });
+      }
       if (body.action === 'export') {
         const result = await store.exportReport(body.reportId, body.formats);
         return jsonResponse({ ok: true, ...result });

@@ -284,6 +284,17 @@ export function docToWord(doc) {
   return dynamicWordExport(doc);
 }
 
+function plainInline(value) {
+  return String(value ?? '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1');
+}
+
 async function dynamicWordExport(doc) {
   const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType } = await import('docx');
   const { done } = progressOf(doc);
@@ -294,17 +305,17 @@ async function dynamicWordExport(doc) {
   for (const [index, section] of (doc.sections || []).entries()) {
     children.push(new Paragraph({ text: `${index + 1}. ${section.title || 'Section'}`, heading: HeadingLevel.HEADING_1 }));
     for (const block of (section.blocks || [])) {
-      if (block.type === 'heading') children.push(new Paragraph({ text: block.text || '', heading: block.level <= 1 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3 }));
-      else if (block.type === 'bullets') for (const item of (block.items || [])) children.push(new Paragraph({ text: item, bullet: { level: 0 } }));
-      else if (block.type === 'numbered') for (const item of (block.items || [])) children.push(new Paragraph({ text: item, bullet: { level: 0 } }));
-      else if (block.type === 'quote') children.push(new Paragraph({ text: block.text || '', indent: { left: 360 }, italics: true }));
+      if (block.type === 'heading') children.push(new Paragraph({ text: plainInline(block.text || ''), heading: block.level <= 1 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3 }));
+      else if (block.type === 'bullets') for (const item of (block.items || [])) children.push(new Paragraph({ text: plainInline(item), bullet: { level: 0 } }));
+      else if (block.type === 'numbered') for (const item of (block.items || [])) children.push(new Paragraph({ text: plainInline(item), bullet: { level: 0 } }));
+      else if (block.type === 'quote') children.push(new Paragraph({ text: plainInline(block.text || ''), indent: { left: 360 }, italics: true }));
       else if (block.type === 'code') children.push(new Paragraph({ children: [new TextRun({ text: block.text || '', font: 'Consolas', size: 18 })] }));
-      else if (block.type === 'callout') children.push(new Paragraph({ children: [new TextRun({ text: block.title || '', bold: true }), new TextRun({ text: block.text ? `: ${block.text}` : '' })] }));
+      else if (block.type === 'callout') children.push(new Paragraph({ children: [new TextRun({ text: plainInline(block.title || ''), bold: true }), new TextRun({ text: block.text ? `: ${plainInline(block.text)}` : '' })] }));
       else if (block.type === 'divider') children.push(new Paragraph({ text: '—' }));
       else if (block.type === 'table') {
         const rows = [block.columns || [], ...(block.rows || [])];
-        if (rows.length) children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rows.map(row => new TableRow({ children: row.map(cell => new TableCell({ children: [new Paragraph({ text: String(cell ?? '') })] })) })) }));
-      } else children.push(new Paragraph({ text: block.text || '' }));
+        if (rows.length) children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rows.map(row => new TableRow({ children: row.map(cell => new TableCell({ children: [new Paragraph({ text: plainInline(String(cell ?? '')) })] })) })) }));
+      } else children.push(new Paragraph({ text: plainInline(block.text || '') }));
     }
   }
   if (Array.isArray(doc.sources) && doc.sources.length) {
@@ -334,10 +345,10 @@ export async function docToPptx(doc) {
     slide.addText(section.title || `Section ${index + 1}`, { x: 0.65, y: 0.7, w: 12, h: 0.9, fontSize: 28, bold: true, color: '0F172A' });
     const lines = [];
     for (const block of (section.blocks || [])) {
-      if (block.type === 'bullets' || block.type === 'numbered') for (const item of (block.items || [])) lines.push(item);
-      else if (block.type === 'paragraph' || block.type === 'quote' || block.type === 'callout') lines.push(block.text || '');
-      else if (block.type === 'heading') lines.push(block.text || '');
-      else if (block.type === 'table' && block.rows?.length) for (const row of block.rows) lines.push(row.join(' | '));
+      if (block.type === 'bullets' || block.type === 'numbered') for (const [itemIndex, item] of (block.items || []).entries()) lines.push(block.type === 'numbered' ? `${itemIndex + 1}. ${plainInline(item)}` : plainInline(item));
+      else if (block.type === 'paragraph' || block.type === 'quote' || block.type === 'callout') lines.push(plainInline(block.text || ''));
+      else if (block.type === 'heading') lines.push(plainInline(block.text || ''));
+      else if (block.type === 'table' && block.rows?.length) for (const row of block.rows) lines.push(row.map(cell => plainInline(cell)).join(' | '));
     }
     if (lines.length) {
       const chunks = lines.slice(0, 9).map(line => `• ${String(line).slice(0, 280)}`).join('\n');

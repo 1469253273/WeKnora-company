@@ -34,6 +34,13 @@ window.__ModuleLoader__.load({
         downloadPptx: 'Download PowerPoint',
         preview: 'Live preview',
         noPreview: 'Select a report to see its live page.',
+        editHint: 'Click a section chip to edit its Markdown. Saving regenerates the HTML.',
+        editing: 'Edit section',
+        saveEdit: 'Save & render',
+        savingEdit: 'Saving…',
+        cancelEdit: 'Cancel',
+        edited: 'Section saved; preview updated',
+        editFailed: 'Could not save the section: ',
         loading: 'Loading…',
         refresh: 'Refresh',
         uploaded: 'Template uploaded',
@@ -68,6 +75,13 @@ window.__ModuleLoader__.load({
         downloadPptx: '下载 PowerPoint',
         preview: '实时预览',
         noPreview: '选择一份报告查看实时页面。',
+        editHint: '点一下小节名，可以手动编辑正文；保存后会立即重新生成 HTML。',
+        editing: '编辑小节',
+        saveEdit: '保存并渲染',
+        savingEdit: '保存中…',
+        cancelEdit: '取消',
+        edited: '已保存，预览已更新',
+        editFailed: '保存小节失败：',
         loading: '读取中…',
         refresh: '刷新',
         uploaded: '模板已上传',
@@ -109,6 +123,13 @@ window.__ModuleLoader__.load({
       .sr-error { color:#b42318; font-size:12px; margin:6px 0; }
       .sr-ok { color:#0f766e; font-size:12px; margin:6px 0; }
       .sr-downloads { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+      .sr-chip { font:inherit; background:transparent; color:inherit; cursor:pointer; }
+      .sr-chip:hover { border-color:#0f766e; }
+      .sr-edit-hint { margin:0 0 8px; }
+      .sr-editor { margin:8px 0 10px; padding:10px; border:1px solid var(--dsw-alias-border-l1,#dfe5ec); border-radius:8px; background:color-mix(in srgb,#0f766e 4%, transparent); }
+      .sr-editor-title { margin-bottom:6px; font-size:12px; font-weight:600; }
+      .sr-textarea { box-sizing:border-box; display:block; width:100%; min-height:190px; resize:vertical; padding:8px; border:1px solid var(--dsw-alias-border-l1,#dfe5ec); border-radius:6px; background:var(--dsw-alias-bg-base,#fff); color:inherit; font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+      .sr-edit-actions { display:flex; gap:6px; align-items:center; margin-top:6px; }
       .sr-launch { display:inline-flex; align-items:center; gap:4px; flex:none; padding:2px 6px; font-size:12px; }
       .sr-launch-error { color:#b42318; font-size:11px; }
       @container (max-width: 780px) {
@@ -145,6 +166,10 @@ window.__ModuleLoader__.load({
       const [uploading, setUploading] = useState(false);
       const [exporting, setExporting] = useState(false);
       const [busyId, setBusyId] = useState('');
+      const [editing, setEditing] = useState(null);
+      const [savingEdit, setSavingEdit] = useState(false);
+      const [editError, setEditError] = useState('');
+      const topReportRef = useRef('');
       const uploadId = useId();
 
       async function loadOverview() {
@@ -155,7 +180,15 @@ window.__ModuleLoader__.load({
           setTemplates(Array.isArray(data.templates) ? data.templates : []);
           const nextReports = Array.isArray(data.reports) ? data.reports : [];
           setReports(nextReports);
-          setSelectedId(prev => (prev && nextReports.some(item => item.id === prev) ? prev : (nextReports[0]?.id || '')));
+          const nextTop = nextReports[0]?.id || '';
+          if (nextTop && nextTop !== topReportRef.current) {
+            // A new report (or a newly written section) becomes the active preview.
+            setSelectedId(nextTop);
+            setEditing(null);
+          } else {
+            setSelectedId(prev => (prev && nextReports.some(item => item.id === prev) ? prev : nextTop));
+          }
+          topReportRef.current = nextTop;
           return data;
         } catch (err) {
           setError(err?.message || 'load failed');
@@ -257,6 +290,39 @@ window.__ModuleLoader__.load({
         finally { setExporting(false); }
       }
 
+      function beginEdit(section) {
+        setEditing({
+          sectionId: section.id, title: section.title,
+          markdown: typeof section.markdown === 'string' ? section.markdown : '',
+        });
+        setEditError('');
+        setNotice('');
+      }
+
+      async function saveSectionEdit() {
+        if (!editing?.sectionId) return;
+        setSavingEdit(true);
+        setEditError('');
+        try {
+          const res = await fetch(API, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'write-section', reportId: selectedId,
+              sectionId: editing.sectionId, markdown: editing.markdown,
+            }),
+          });
+          const data = await res.json();
+          if (!data?.ok) throw new Error(data?.error || 'save failed');
+          setState(data);
+          setEditing(null);
+          setNotice(t('edited'));
+          await loadOverview();
+        } catch (err) {
+          setEditError(`${t('editFailed')}${err?.message || err}`);
+        } finally { setSavingEdit(false); }
+      }
+
       const doc = state?.document;
       const progress = state?.progress || doc?.progress || { done: 0, total: 0 };
       const downloadUrl = format => `${API}?action=download&reportId=${encodeURIComponent(selectedId)}&format=${format}`;
@@ -293,7 +359,7 @@ window.__ModuleLoader__.load({
               reports.map(item => h('button', {
                 type: 'button', key: item.id,
                 className: `sr-item${item.id === selectedId ? ' is-active' : ''}`,
-                onClick: () => { setSelectedId(item.id); setNotice(''); },
+                onClick: () => { setSelectedId(item.id); setNotice(''); setEditing(null); setEditError(''); },
               },
                 h('span', { className: 'sr-item-title' }, item.title || t('untitled')),
                 h('span', { className: 'sr-item-meta' }, `${t(item.kind === 'slides' ? 'slides' : 'report')} · ${item.progress?.done || 0}/${item.progress?.total || 0} ${t('progress')} · ${item.status === 'complete' ? t('complete') : t('draft')}`),
@@ -310,7 +376,26 @@ window.__ModuleLoader__.load({
                   h('button', { type: 'button', className: 'sr-btn sr-btn-primary', disabled: exporting || !selectedId, onClick: exportFiles }, exporting ? t('exporting') : t('export')),
                 ),
               ),
-              doc && h('div', { className: 'sr-sections' }, doc.sections?.map(section => h('span', { key: section.id, className: `sr-chip${section.status === 'done' ? ' done' : ''}`, title: section.title }, `${section.title}${section.status === 'done' ? ' ✓' : (section.status === 'writing' ? ' …' : '')}`))),
+              doc && h('div', { className: 'sr-sections' }, doc.sections?.map(section => h('button', {
+                type: 'button', key: section.id,
+                className: `sr-chip${section.status === 'done' ? ' done' : ''}`,
+                title: `${t('editHint')} · ${section.title}`,
+                onClick: () => beginEdit(section),
+              }, `${section.title}${section.status === 'done' ? ' ✓' : (section.status === 'writing' ? ' …' : '')}`))),
+              doc && h('p', { className: 'sr-muted sr-edit-hint' }, t('editHint')),
+              editing && h('div', { className: 'sr-editor' },
+                h('div', { className: 'sr-editor-title' }, `${t('editing')} · ${editing.title}`),
+                h('textarea', {
+                  className: 'sr-textarea', value: editing.markdown,
+                  'aria-label': `${t('editing')} ${editing.title}`,
+                  onChange: event => setEditing(prev => (prev ? { ...prev, markdown: event.target.value } : prev)),
+                }),
+                editError && h('p', { className: 'sr-error', role: 'alert' }, editError),
+                h('div', { className: 'sr-edit-actions' },
+                  h('button', { type: 'button', className: 'sr-btn sr-btn-primary', disabled: savingEdit, onClick: saveSectionEdit }, savingEdit ? t('savingEdit') : t('saveEdit')),
+                  h('button', { type: 'button', className: 'sr-btn', disabled: savingEdit, onClick: () => { setEditing(null); setEditError(''); } }, t('cancelEdit')),
+                ),
+              ),
               doc && h('div', { className: 'sr-downloads' },
                 h('a', { className: 'sr-btn', href: downloadUrl('html'), target: '_blank', rel: 'noreferrer' }, t('downloadHtml')),
                 doc.exports?.docx && h('a', { className: 'sr-btn', href: downloadUrl('docx') }, t('downloadDocx')),
